@@ -13,9 +13,10 @@ export default defineConfig({
     chunkSizeWarningLimit: 1800,
     rollupOptions: {
       output: {
-        manualChunks: {
-          phaser: ['phaser'],
-          mediapipe: ['@mediapipe/tasks-vision'],
+        manualChunks(id) {
+          if (id.includes('node_modules/phaser')) return 'phaser';
+          if (id.includes('node_modules/@mediapipe/tasks-vision')) return 'mediapipe';
+          return undefined;
         },
       },
     },

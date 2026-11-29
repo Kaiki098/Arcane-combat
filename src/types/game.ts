@@ -47,12 +47,23 @@ export interface DamageResult {
   statusEffect: StatusEffect | null;
 }
 
+export type TurnPhase = 'player_turn' | 'enemy_turn' | 'advancing';
+
 export interface GameStateSnapshot {
   hp: number;
   maxHp: number;
   score: number;
   wave: number;
+  floor: number;
+  roomNumber: number;
+  totalRoomsInFloor: number;
   enemiesDefeated: number;
   activeSpell: SpellElement | null;
+  turnPhase: TurnPhase;
+  chargesRemaining: number;
+  maxCharges: number;
+  comboChain: SpellElement[];
+  comboMultiplier: number;
+  lastReactionName: string | null;
   isGameOver: boolean;
 }

@@ -127,6 +127,36 @@ body,
   gap: 16px;
 }
 
+.hud-bottom-left {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.combo-bar {
+  min-width: 360px;
+  padding: 8px 14px;
+}
+
+.combo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.combo-mult {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 1.05rem;
+  color: var(--lightning-color);
+}
+
+.combo-chain {
+  font-size: 0.95rem;
+  color: var(--text-parchment);
+  letter-spacing: 0.02em;
+}
+
 .spell-bar {
   display: flex;
   gap: 10px;

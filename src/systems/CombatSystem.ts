@@ -9,6 +9,10 @@ export interface DamageOptions {
   critChance?: number;
   /** Multiplicador de dano crítico (padrão 1.5x) */
   critMultiplier?: number;
+  /** Multiplicador acumulado da cadeia de combo Turboturn */
+  comboMultiplier?: number;
+  /** Força acerto crítico (ex.: reação elemental Choque Térmico) */
+  guaranteedCrit?: boolean;
 }
 
 export class CombatSystem {
@@ -22,10 +26,12 @@ export class CombatSystem {
 
     const critChance = options.critChance ?? 0.12;
     const critMultiplier = options.critMultiplier ?? 1.5;
+    const comboMultiplier = options.comboMultiplier ?? 1.0;
     const roll = options.randomValue ?? Math.random();
-    const isCritical = roll < critChance;
+    const isCritical = Boolean(options.guaranteedCrit) || roll < critChance;
 
-    const totalMultiplier = matchup.multiplier * (isCritical ? critMultiplier : 1);
+    const totalMultiplier =
+      matchup.multiplier * comboMultiplier * (isCritical ? critMultiplier : 1);
     const finalDamage = Math.max(1, Math.round(spell.damage * totalMultiplier));
 
     let feedbackLabel = matchup.label;

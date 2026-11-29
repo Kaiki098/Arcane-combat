@@ -11,11 +11,11 @@ Webcam (MediaStream)
   └─> VisionService (15-20 FPS, 320x240)
         ├─> OpenCvProcessor (CLAHE + Motion Energy)
         ├─> HandTracker (MediaPipe HandLandmarker -> 21 landmarks)
-        ├─> GestureRecognizer (Lógica pura: ângulos/vetores + estabilização + mira)
+        ├─> GestureRecognizer (Lógica pura: ângulos/vetores + estabilização)
         └─> EventBus / VisionSnapshot
-              └─> GameScene (Phaser 4, 60 FPS)
-                    ├─> CombatSystem / WaveSystem / GameState
-                    └─> HUD & WebcamPanel
+              └─> DungeonScene (Phaser 4, 1ª Pessoa 2.5D)
+                    ├─> CombatSystem / ComboSystem / DungeonSystem / GameState
+                    └─> HUD (Turboturn) & WebcamPanel
 ```
 
 ## 2. Estrutura de Diretórios Implementada
@@ -26,17 +26,17 @@ scripts/
 
 src/
 ├── config/          # constants.ts, elements.ts e spells.ts
-├── styles/          # main.css (estética medieval para HUD e painel da webcam)
-├── types/           # vision.ts, visionPorts.ts (ICameraManager, IImageProcessor, IHandTracker), game.ts e events.ts
+├── styles/          # main.css (estética medieval para HUD, barra Turboturn e painel da webcam)
+├── types/           # vision.ts, visionPorts.ts, game.ts e events.ts
 ├── vision/          # CameraManager, OpenCvProcessor, HandTracker, GestureRecognizer, VisionOverlay e VisionService
-├── systems/         # Regras puras de domínio (EventBus, CombatSystem, WaveSystem, GameState)
-├── game/            # PhaserGame + scenes (Boot, Menu, Game, GameOver) + entities (Player, SpellProjectile, Enemy)
+├── systems/         # Regras puras (EventBus, CombatSystem, ComboSystem, DungeonSystem, WaveSystem, GameState)
+├── game/            # PhaserGame + scenes (Boot, Menu, DungeonScene, GameOver) + entities (DungeonEnemy)
 ├── ui/              # HudManager e WebcamPanel
 └── main.ts          # Composition Root: instancia dependências e conecta Visão, Jogo e UI
 
 tests/
 ├── vision/          # GestureRecognizer.test.ts e VisionService.test.ts
-└── systems/         # EventBus.test.ts, CombatSystem.test.ts, WaveSystem.test.ts e GameState.test.ts
+└── systems/         # EventBus, CombatSystem, ComboSystem, DungeonSystem, WaveSystem e GameState
 ```
 
 ## 3. Contratos Principais

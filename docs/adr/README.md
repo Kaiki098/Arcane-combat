@@ -8,10 +8,11 @@ Este diretório armazena todas as decisões arquiteturais relevantes do projeto 
 | :--- | :--- | :--- |
 | [0001](./0001-stack-e-processamento-client-side.md) | Stack principal e processamento 100% client-side | Aceito |
 | [0002](./0002-uso-real-opencv-clahe-e-motion.md) | Papel funcional do OpenCV.js (CLAHE e detecção de movimento) | Aceito |
-| [0003](./0003-mecanica-de-mira-e-disparo.md) | Mecânica de mira livre pela mão e disparo com cooldown | Aceito |
+| [0003](./0003-mecanica-de-mira-e-disparo.md) | Mecânica de mira livre pela mão e disparo com cooldown | Substituído pelo 0007 |
 | [0004](./0004-arquitetura-desacoplada-e-loop-visao.md) | Arquitetura desacoplada, EventBus e separação de FPS | Aceito |
 | [0005](./0005-estrategia-de-testes-automatizados.md) | Estratégia de testes automatizados com Vitest e Ports/Adapters | Aceito |
 | [0006](./0006-migracao-phaser-4-e-pnpm.md) | Migração para Phaser 4 e gerenciador de pacotes pnpm | Aceito |
+| [0007](./0007-primeira-pessoa-turboturn-e-combos.md) | Combate em primeira pessoa (Blobber 2.5D) e sistema Turboturn | Aceito |
 
 ---
 

@@ -3,8 +3,8 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import type { EventBus } from '../systems/EventBus';
 import type { GameState } from '../systems/GameState';
 import { BootScene } from './scenes/BootScene';
+import { DungeonScene } from './scenes/DungeonScene';
 import { GameOverScene } from './scenes/GameOverScene';
-import { GameScene } from './scenes/GameScene';
 import { MenuScene } from './scenes/MenuScene';
 
 export interface PhaserGameOptions {
@@ -32,7 +32,7 @@ export function createPhaserGame(options: PhaserGameOptions): Phaser.Game {
         debug: false,
       },
     },
-    scene: [BootScene, MenuScene, GameScene, GameOverScene],
+    scene: [BootScene, MenuScene, DungeonScene, GameOverScene],
   });
 
   game.registry.set('eventBus', options.eventBus);

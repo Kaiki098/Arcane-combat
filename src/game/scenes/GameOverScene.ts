@@ -40,14 +40,15 @@ export class GameOverScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const score = this.finalSnapshot?.score ?? 0;
-    const wave = this.finalSnapshot?.wave ?? 1;
+    const floor = this.finalSnapshot?.floor ?? 1;
+    const room = this.finalSnapshot?.roomNumber ?? 1;
     const defeated = this.finalSnapshot?.enemiesDefeated ?? 0;
 
     this.add
       .text(
         cx,
         cy - 25,
-        `Pontuação Final: ${score}\nInimigos Derrotados: ${defeated}\nOnda Alcançada: ${wave}`,
+        `Pontuação Final: ${score}\nInimigos Derrotados: ${defeated}\nAndar ${floor} • Sala ${room}`,
         {
           fontFamily: '"Crimson Pro", Georgia, serif',
           fontSize: '26px',
@@ -84,7 +85,7 @@ export class GameOverScene extends Phaser.Scene {
 
     retryBtn.on('pointerdown', () => {
       eventBus.emit('game:restart', undefined);
-      this.scene.start('GameScene');
+      this.scene.start('DungeonScene');
     });
   }
 }

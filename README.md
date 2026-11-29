@@ -26,12 +26,14 @@ O módulo `src/vision/OpenCvProcessor.ts` aplica duas etapas reais de visão com
 
 ---
 
-## Controles por Gestos e Mira
+## Controles por Gestos e Combos (Primeira Pessoa)
 
-- **Mira Livre:** mova a mão diante da webcam — o centro da palma (`landmark 9`) controla o retículo mágico na arena (com espelhamento horizontal e suavização).
-- **Fogo (Mão Aberta):** dispara bolas de fogo; **SUPER EFETIVO!** contra inimigos de Gelo.
-- **Gelo (Punho Fechado):** dispara cristais de gelo que aplicam redução de velocidade (*slow*); **SUPER EFETIVO!** contra inimigos de Fogo.
-- **Raio (Dois Dedos — indicador e médio):** dispara lanças elétricas que atordoam temporariamente (*stun*) os inimigos.
+O combate ocorre em **primeira pessoa** pelo sistema **Turboturn** (sem necessidade de mirar com o braço). Alterne os gestos para acumular multiplicadores (`x1.0 → x1.5 → x2.0...`) e ativar reações elementais:
+
+- **Fogo (Mão Aberta):** dano elevado; **SUPER EFETIVO!** contra inimigos de Gelo.
+- **Gelo (Punho Fechado):** reduz o dano do ataque inimigo (*Slow*); **SUPER EFETIVO!** contra inimigos de Fogo.
+- **Raio (Dois Dedos — indicador e médio):** atordoa (*Stun*) impedindo o inimigo de atacar no turno.
+- **Reações Elementais:** `Gelo → Fogo` (*Choque Térmico* — crítico garantido), `Gelo → Raio` (*Supercondutor* — dano em área) e `Fogo → Raio → Fogo` (*Tempestade Arcana* — dano em área).
 
 ---
 

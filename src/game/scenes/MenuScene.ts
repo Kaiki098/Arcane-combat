@@ -50,9 +50,9 @@ export class MenuScene extends Phaser.Scene {
     grimoire.strokeRoundedRect(cx - 350, 235, 700, 175, 12);
 
     this.add
-      .text(cx, 260, 'GRIMÓRIO DE GESTOS (MOVA A MÃO PARA MIRAR)', {
+      .text(cx, 260, 'GRIMÓRIO TURBOTURN (ALTERNE GESTOS PARA COMBOS EM 1ª PESSOA)', {
         fontFamily: '"Cinzel", Georgia, serif',
-        fontSize: '16px',
+        fontSize: '15px',
         color: '#c9a24b',
       })
       .setOrigin(0.5);
@@ -62,21 +62,21 @@ export class MenuScene extends Phaser.Scene {
         x: cx - 220,
         title: 'FOGO',
         gesture: 'Mão Aberta',
-        info: 'Forte contra Gelo',
+        info: 'Forte vs Gelo • Gelo→Fogo Crítico',
         color: '#ff6b2b',
       },
       {
         x: cx,
         title: 'GELO',
         gesture: 'Punho Fechado',
-        info: 'Forte vs Fogo • Slow',
+        info: 'Forte vs Fogo • Reduz Ataque',
         color: '#48d1ff',
       },
       {
         x: cx + 220,
         title: 'RAIO',
         gesture: 'Dois Dedos',
-        info: 'Atordoa inimigos',
+        info: 'Atordoa • Gelo→Raio em Área',
         color: '#ffd54f',
       },
     ];
@@ -102,7 +102,7 @@ export class MenuScene extends Phaser.Scene {
       this.add
         .text(card.x, 366, card.info, {
           fontFamily: '"Crimson Pro", Georgia, serif',
-          fontSize: '16px',
+          fontSize: '15px',
           color: '#b7a98a',
         })
         .setOrigin(0.5);
@@ -115,9 +115,9 @@ export class MenuScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true });
 
     const btnText = this.add
-      .text(cx, 485, 'INICIAR BATALHA', {
+      .text(cx, 485, 'ENTRAR NA MASMORRA', {
         fontFamily: '"Cinzel", Georgia, serif',
-        fontSize: '24px',
+        fontSize: '22px',
         fontStyle: 'bold',
         color: '#f3ead3',
       })
@@ -141,7 +141,7 @@ export class MenuScene extends Phaser.Scene {
           await this.onStartCameraRequest();
         }
         this.eventBus.emit('game:start', undefined);
-        this.scene.start('GameScene');
+        this.scene.start('DungeonScene');
       } catch (err) {
         const msg =
           err instanceof Error
