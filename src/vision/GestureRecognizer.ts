@@ -1,16 +1,20 @@
-import { VISION_CONFIG } from '../config/constants';
+import { STABILIZATION_BY_GESTURE, VISION_CONFIG } from '../config/constants';
 import type {
-  AimPoint,
   GestureEvaluation,
   NormalizedLandmark,
   RecognizedGesture,
 } from '../types/vision';
 
+export type StabilizationConfig =
+  | number
+  | (Partial<Record<RecognizedGesture, number>> & { default?: number });
+
 export interface GestureRecognizerConfig {
-  stabilizationMs?: number;
+  /** Janela de estabilização: valor único ou mapa por gesto */
+  stabilizationMs?: StabilizationConfig;
   hysteresisToleranceFrames?: number;
-  aimMarginMin?: number;
-  aimMarginMax?: number;
+  thumbExtendedRatio?: number;
+  thumbStraightCos?: number;
 }
 
 const FINGER_INDICES = {
@@ -50,10 +54,10 @@ function clamp01(value: number): number {
 }
 
 export class GestureRecognizer {
-  private readonly stabilizationMs: number;
+  private readonly stabilization: StabilizationConfig;
   private readonly hysteresisToleranceFrames: number;
-  private readonly aimMarginMin: number;
-  private readonly aimMarginMax: number;
+  private readonly thumbExtendedRatio: number;
+  private readonly thumbStraightCos: number;
 
   private stableGesture: RecognizedGesture = 'none';
   private candidateGesture: RecognizedGesture = 'none';
@@ -61,11 +65,11 @@ export class GestureRecognizer {
   private mismatchFrames = 0;
 
   constructor(config: GestureRecognizerConfig = {}) {
-    this.stabilizationMs = config.stabilizationMs ?? VISION_CONFIG.STABILIZATION_MS;
+    this.stabilization = config.stabilizationMs ?? STABILIZATION_BY_GESTURE;
     this.hysteresisToleranceFrames =
       config.hysteresisToleranceFrames ?? VISION_CONFIG.HYSTERESIS_TOLERANCE_FRAMES;
-    this.aimMarginMin = config.aimMarginMin ?? VISION_CONFIG.AIM_MARGIN_MIN;
-    this.aimMarginMax = config.aimMarginMax ?? VISION_CONFIG.AIM_MARGIN_MAX;
+    this.thumbExtendedRatio = config.thumbExtendedRatio ?? VISION_CONFIG.THUMB_EXTENDED_RATIO;
+    this.thumbStraightCos = config.thumbStraightCos ?? VISION_CONFIG.THUMB_STRAIGHT_COS;
   }
 
   public reset(): void {
@@ -73,6 +77,13 @@ export class GestureRecognizer {
     this.candidateGesture = 'none';
     this.candidateSinceMs = 0;
     this.mismatchFrames = 0;
+  }
+
+  /** Janela de estabilização (ms) necessária para confirmar o gesto informado. */
+  public getStabilizationMs(gesture: RecognizedGesture): number {
+    const cfg = this.stabilization;
+    if (typeof cfg === 'number') return cfg;
+    return cfg[gesture] ?? cfg.default ?? STABILIZATION_BY_GESTURE.default;
   }
 
   /**
@@ -102,57 +113,51 @@ export class GestureRecognizer {
     return isReachExtended && isAngleStraight;
   }
 
+  /**
+   * Polegar estendido: independe de mão esquerda/direita, pois usa a distância
+   * da ponta do polegar até o MCP do indicador normalizada pelo tamanho da palma.
+   */
+  private isThumbExtended(landmarks: NormalizedLandmark[]): boolean {
+    const palmSize = distance2D(landmarks[0], landmarks[9]);
+    if (palmSize < 1e-6) return false;
+
+    const reach = distance2D(landmarks[4], landmarks[5]) / palmSize;
+    const straight = jointStraightnessCos(landmarks[2], landmarks[3], landmarks[4]);
+
+    return reach > this.thumbExtendedRatio && straight > this.thumbStraightCos;
+  }
+
   public classifyLandmarks(landmarks: NormalizedLandmark[] | null): RecognizedGesture {
     if (!landmarks || landmarks.length < 21) {
       return 'none';
     }
 
-    const indexExtended = this.isFingerExtended(landmarks, FINGER_INDICES.index);
-    const middleExtended = this.isFingerExtended(landmarks, FINGER_INDICES.middle);
-    const ringExtended = this.isFingerExtended(landmarks, FINGER_INDICES.ring);
-    const pinkyExtended = this.isFingerExtended(landmarks, FINGER_INDICES.pinky);
+    const index = this.isFingerExtended(landmarks, FINGER_INDICES.index);
+    const middle = this.isFingerExtended(landmarks, FINGER_INDICES.middle);
+    const ring = this.isFingerExtended(landmarks, FINGER_INDICES.ring);
+    const pinky = this.isFingerExtended(landmarks, FINGER_INDICES.pinky);
 
-    const extendedCount =
-      Number(indexExtended) +
-      Number(middleExtended) +
-      Number(ringExtended) +
-      Number(pinkyExtended);
+    // Mão aberta -> lançar
+    if (index && middle && ring && pinky) return 'open_palm';
 
-    // Mão aberta -> Fogo (4 dedos principais estendidos)
-    if (extendedCount === 4) {
-      return 'open_palm';
+    // Shaka -> selo de Raio (único gesto em que o polegar importa)
+    if (!index && !middle && !ring && pinky && this.isThumbExtended(landmarks)) {
+      return 'shaka';
     }
 
-    // Dois dedos (indicador + médio levantados, anelar + mínimo dobrados) -> Raio
-    if (indexExtended && middleExtended && !ringExtended && !pinkyExtended) {
-      return 'two_fingers';
-    }
+    // 3 dedos (indicador, médio, anelar) -> selo de Gelo
+    if (index && middle && ring && !pinky) return 'three_fingers';
 
-    // Punho fechado -> Gelo (nenhum dos 4 dedos principais estendido)
-    if (extendedCount === 0) {
-      return 'closed_fist';
-    }
+    // 2 dedos -> reservado
+    if (index && middle && !ring && !pinky) return 'two_fingers';
+
+    // 1 dedo (indicador) -> selo de Fogo
+    if (index && !middle && !ring && !pinky) return 'one_finger';
+
+    // Punho -> reiniciar
+    if (!index && !middle && !ring && !pinky) return 'closed_fist';
 
     return 'none';
-  }
-
-  /**
-   * Mapeia o centro da palma (landmark 9) para coordenadas de tela [0..1],
-   * aplicando espelhamento horizontal e deadzone de borda.
-   */
-  public computeAimPoint(landmarks: NormalizedLandmark[] | null): AimPoint | null {
-    if (!landmarks || landmarks.length < 21) {
-      return null;
-    }
-
-    const palmCenter = landmarks[9];
-    const mirroredX = 1 - palmCenter.x;
-    const span = Math.max(0.05, this.aimMarginMax - this.aimMarginMin);
-
-    const normalizedX = clamp01((mirroredX - this.aimMarginMin) / span);
-    const normalizedY = clamp01((palmCenter.y - this.aimMarginMin) / span);
-
-    return { x: normalizedX, y: normalizedY };
   }
 
   public evaluate(
@@ -161,7 +166,6 @@ export class GestureRecognizer {
   ): GestureEvaluation {
     const handDetected = Boolean(landmarks && landmarks.length >= 21);
     const rawGesture = this.classifyLandmarks(landmarks);
-    const aimNormalized = this.computeAimPoint(landmarks);
 
     if (!handDetected) {
       this.reset();
@@ -169,7 +173,6 @@ export class GestureRecognizer {
         handDetected: false,
         rawGesture: 'none',
         stableGesture: 'none',
-        aimNormalized: null,
         stabilityProgress: 0,
       };
     }
@@ -183,7 +186,6 @@ export class GestureRecognizer {
         handDetected: true,
         rawGesture,
         stableGesture: this.stableGesture,
-        aimNormalized,
         stabilityProgress: this.stableGesture === 'none' ? 0 : 1,
       };
     }
@@ -196,7 +198,6 @@ export class GestureRecognizer {
           handDetected: true,
           rawGesture,
           stableGesture: this.stableGesture,
-          aimNormalized,
           stabilityProgress: 1,
         };
       }
@@ -206,11 +207,11 @@ export class GestureRecognizer {
       this.mismatchFrames = 0;
     }
 
+    const windowMs = this.getStabilizationMs(this.candidateGesture);
     const elapsed = Math.max(0, timestampMs - this.candidateSinceMs);
-    const progress =
-      this.stabilizationMs <= 0 ? 1 : clamp01(elapsed / this.stabilizationMs);
+    const progress = windowMs <= 0 ? 1 : clamp01(elapsed / windowMs);
 
-    if (elapsed >= this.stabilizationMs) {
+    if (elapsed >= windowMs) {
       this.stableGesture = this.candidateGesture;
       this.mismatchFrames = 0;
     }
@@ -219,7 +220,6 @@ export class GestureRecognizer {
       handDetected: true,
       rawGesture,
       stableGesture: this.stableGesture,
-      aimNormalized,
       stabilityProgress: this.stableGesture === rawGesture ? 1 : progress,
     };
   }

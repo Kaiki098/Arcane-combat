@@ -8,14 +8,15 @@ O sistema é dividido em quatro camadas desacopladas, garantindo que a visão co
 
 ```text
 Webcam (MediaStream)
-  └─> VisionService (15-20 FPS, 320x240)
+  └─> VisionService (~30 FPS, 320x240)
         ├─> OpenCvProcessor (CLAHE + Motion Energy)
         ├─> HandTracker (MediaPipe HandLandmarker -> 21 landmarks)
-        ├─> GestureRecognizer (Lógica pura: ângulos/vetores + estabilização)
+        ├─> GestureRecognizer (Lógica pura: ângulos/vetores/polegar + janelas por gesto)
         └─> EventBus / VisionSnapshot
               └─> DungeonScene (Phaser 4, 1ª Pessoa 2.5D)
-                    ├─> CombatSystem / ComboSystem / DungeonSystem / GameState
-                    └─> HUD (Turboturn) & WebcamPanel
+                    ├─> SealSystem / TempoSystem / RecipeBook / CombatSystem
+                    ├─> DungeonSystem / ProgressionSystem / GrimoireStore / GameState
+                    └─> HUD (Selos & Tempo), GrimoirePanel & WebcamPanel
 ```
 
 ## 2. Estrutura de Diretórios Implementada
@@ -25,29 +26,29 @@ scripts/
 └── copy-mediapipe-wasm.mjs # Copia binários WASM do MediaPipe para public/wasm/mediapipe/ no postinstall
 
 src/
-├── config/          # constants.ts, elements.ts e spells.ts
-├── styles/          # main.css (estética medieval para HUD, barra Turboturn e painel da webcam)
-├── types/           # vision.ts, visionPorts.ts, game.ts e events.ts
+├── config/          # constants.ts, elements.ts, seals.ts, recipes.ts e tempo.ts
+├── styles/          # main.css (estética medieval para HUD, selos, grimório e painel da webcam)
+├── types/           # vision.ts, visionPorts.ts, storage.ts, game.ts e events.ts
 ├── vision/          # CameraManager, OpenCvProcessor, HandTracker, GestureRecognizer, VisionOverlay e VisionService
-├── systems/         # Regras puras (EventBus, CombatSystem, ComboSystem, DungeonSystem, WaveSystem, GameState)
-├── game/            # PhaserGame + scenes (Boot, Menu, DungeonScene, GameOver) + entities (DungeonEnemy)
-├── ui/              # HudManager e WebcamPanel
-└── main.ts          # Composition Root: instancia dependências e conecta Visão, Jogo e UI
+├── systems/         # Regras puras (EventBus, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProgressionSystem, CombatSystem, DungeonSystem, GameState)
+├── game/            # PhaserGame + RewardOverlay + scenes (Boot, Menu, DungeonScene, GameOver) + entities (DungeonEnemy)
+├── ui/              # HudManager, GrimoirePanel, BrowserStorage e WebcamPanel
+└── main.ts          # Composition Root: instancia dependências e conecta Visão, Jogo, Grimório e UI
 
 tests/
 ├── vision/          # GestureRecognizer.test.ts e VisionService.test.ts
-└── systems/         # EventBus, CombatSystem, ComboSystem, DungeonSystem, WaveSystem e GameState
+└── systems/         # EventBus, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProgressionSystem, CombatSystem, DungeonSystem e GameState
 ```
 
 ## 3. Contratos Principais
 
-- **Comunicação Visão ↔ Jogo:** O módulo `src/vision/` publica um `VisionSnapshot` e eventos via `EventBus` (`src/systems/EventBus.ts`). O jogo consome a posição normalizada da mira (`aimNormalized`), o gesto estabilizado (`stableGesture`) e a energia de movimento (`motionEnergy`).
-- **Inversão de Dependência:** Interfaces em `src/types/visionPorts.ts` permitem injetar mocks/fakes no `VisionService` durante os testes automatizados.
+- **Comunicação Visão ↔ Jogo:** O módulo `src/vision/` publica `VisionSnapshot` e eventos via `EventBus` (`src/systems/EventBus.ts`). O jogo consome `stableGesture`, `handDetected` e `motionEnergy` sem depender de mira manual.
+- **Inversão de Dependência:** Interfaces em `src/types/visionPorts.ts` e `src/types/storage.ts` (`IKeyValueStorage`) permitem testar `VisionService` e `GrimoireStore` de forma determinística sem webcam ou `localStorage`.
 
 ## 4. Estratégia de Testes
 
 Utilizamos **Vitest** com separação estrita entre:
-1. **Lógica pura:** `GestureRecognizer`, `CombatSystem`, `WaveSystem`, `GameState` e `EventBus` testados de forma determinística.
+1. **Lógica pura:** `GestureRecognizer`, `SealSystem`, `TempoSystem`, `RecipeBook`, `GrimoireStore`, `ProgressionSystem`, `CombatSystem`, `DungeonSystem`, `GameState` e `EventBus`.
 2. **Orquestração:** `VisionService` testado com fakes para câmera, OpenCV e MediaPipe.
 
 Consulte os detalhes das decisões em [docs/adr/README.md](./adr/README.md).

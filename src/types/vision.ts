@@ -4,20 +4,29 @@ export interface NormalizedLandmark {
   z: number;
 }
 
-export type RecognizedGesture = 'open_palm' | 'closed_fist' | 'two_fingers' | 'none';
+/**
+ * Gestos reconhecidos pelo GestureRecognizer.
+ * - open_palm: lança a magia montada
+ * - closed_fist: reinicia a criação de magia (posição inicial)
+ * - one_finger: selo de Fogo
+ * - three_fingers: selo de Gelo (indicador + médio + anelar)
+ * - shaka: selo de Raio (polegar + mindinho)
+ * - two_fingers: reservado para um futuro elemento
+ */
+export type RecognizedGesture =
+  | 'open_palm'
+  | 'closed_fist'
+  | 'one_finger'
+  | 'three_fingers'
+  | 'shaka'
+  | 'two_fingers'
+  | 'none';
 
 export type CameraStatus = 'idle' | 'requesting' | 'active' | 'denied' | 'error' | 'stopped';
 
 export interface CameraStatusEvent {
   status: CameraStatus;
   message?: string;
-}
-
-export interface AimPoint {
-  /** Coordenada X normalizada [0..1] já espelhada para o espaço de tela */
-  x: number;
-  /** Coordenada Y normalizada [0..1] */
-  y: number;
 }
 
 export interface OpenCvProcessResult {
@@ -31,7 +40,6 @@ export interface GestureEvaluation {
   handDetected: boolean;
   rawGesture: RecognizedGesture;
   stableGesture: RecognizedGesture;
-  aimNormalized: AimPoint | null;
   stabilityProgress: number;
 }
 

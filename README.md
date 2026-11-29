@@ -1,13 +1,13 @@
 # Arcane Combat
 
-Jogo 2D de fantasia medieval rodando 100% no navegador no qual o jogador utiliza gestos das mãos capturados pela webcam para **mirar livremente** e lançar magias elementais contra hordas de inimigos.
+Dungeon crawler 2D em **primeira pessoa** rodando 100% no navegador, no qual o jogador combina **selos elementais com gestos das mãos** na webcam para descobrir e lançar magias contra inimigos.
 
 ---
 
 ## Stack Tecnológica
 
 - **TypeScript + Vite** — linguagem principal e bundler.
-- **Phaser 4** — engine 2D (arena, física Arcade, partículas, cenas e animações).
+- **Phaser 4** — engine 2D (cenário em primeira pessoa 2.5D, partículas, cenas e animações).
 - **MediaPipe Tasks Vision (`HandLandmarker`)** — rastreamento em tempo real dos 21 landmarks da mão via WebAssembly/GPU.
 - **OpenCV.js (`@techstark/opencv-js`)** — processamento de imagem real integrado ao pipeline de visão.
 - **Vitest** — testes unitários e de orquestração.
@@ -26,14 +26,16 @@ O módulo `src/vision/OpenCvProcessor.ts` aplica duas etapas reais de visão com
 
 ---
 
-## Controles por Gestos e Combos (Primeira Pessoa)
+## Controles por Gestos (Sistema de Selos)
 
-O combate ocorre em **primeira pessoa** pelo sistema **Turboturn** (sem necessidade de mirar com o braço). Alterne os gestos para acumular multiplicadores (`x1.0 → x1.5 → x2.0...`) e ativar reações elementais:
+Não há disparo automático nem necessidade de mirar: você monta a sequência de selos e escolhe quando lançar.
 
-- **Fogo (Mão Aberta):** dano elevado; **SUPER EFETIVO!** contra inimigos de Gelo.
-- **Gelo (Punho Fechado):** reduz o dano do ataque inimigo (*Slow*); **SUPER EFETIVO!** contra inimigos de Fogo.
-- **Raio (Dois Dedos — indicador e médio):** atordoa (*Stun*) impedindo o inimigo de atacar no turno.
-- **Reações Elementais:** `Gelo → Fogo` (*Choque Térmico* — crítico garantido), `Gelo → Raio` (*Supercondutor* — dano em área) e `Fogo → Raio → Fogo` (*Tempestade Arcana* — dano em área).
+- **☝️ 1 Dedo (Indicador):** Selo de **Fogo** *(liberado desde o início)*
+- **3 Dedos (Indicador, Médio e Anelar):** Selo de **Gelo** *(desbloqueado na masmorra)*
+- **🤙 Shaka (Polegar e Mindinho):** Selo de **Raio** *(desbloqueado na masmorra)*
+- **✊ Punho Fechado:** **Reinicia** os selos montados
+- **🖐️ Mão Aberta:** **Lança** a magia montada (quanto mais rápido montar e lançar, maior o dano!)
+- **Tecla `G`:** Abre/fecha o **Grimório**, onde ficam salvas as magias descobertas
 
 ---
 
@@ -49,7 +51,7 @@ pnpm install
 pnpm dev
 ```
 
-Acesse `http://localhost:5173` no navegador, clique em **INICIAR BATALHA** e autorize o acesso à webcam. Você pode encerrar ou reativar a câmera a qualquer momento pelo botão no painel **Visão Arcana**.
+Acesse `http://localhost:5173` no navegador, clique em **ENTRAR NA MASMORRA** e autorize o acesso à webcam. Você pode encerrar ou reativar a câmera a qualquer momento pelo botão no painel **Visão Arcana**.
 
 ---
 

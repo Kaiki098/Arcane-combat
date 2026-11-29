@@ -47,6 +47,21 @@
           </button>
         </div>
       </aside>
+
+      <button id="btn-toggle-grimoire" type="button" class="arcane-btn grimoire-toggle">
+        📖 Grimório (G)
+      </button>
+
+      <aside id="grimoire-panel" class="grimoire-panel hidden">
+        <div class="grimoire-header">
+          <span class="webcam-title">Grimório</span>
+          <button id="btn-close-grimoire" type="button" class="arcane-btn arcane-btn-sm">
+            Fechar
+          </button>
+        </div>
+        <div id="grimoire-count" class="grimoire-count"></div>
+        <ul id="grimoire-list" class="grimoire-list"></ul>
+      </aside>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

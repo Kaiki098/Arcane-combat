@@ -18,9 +18,9 @@ const MATCHUP_TABLE: Record<SpellElement, Record<EnemyElement, ElementalMatchup>
     neutral: { multiplier: 1.0, effectiveness: 'neutral', label: '' },
   },
   lightning: {
-    ice: { multiplier: 1.0, effectiveness: 'neutral', label: 'ATORDOADO!' },
-    fire: { multiplier: 1.0, effectiveness: 'neutral', label: 'ATORDOADO!' },
-    neutral: { multiplier: 1.15, effectiveness: 'neutral', label: 'ATORDOADO!' },
+    ice: { multiplier: 1.0, effectiveness: 'neutral', label: '' },
+    fire: { multiplier: 1.0, effectiveness: 'neutral', label: '' },
+    neutral: { multiplier: 1.15, effectiveness: 'neutral', label: '' },
   },
 };
 

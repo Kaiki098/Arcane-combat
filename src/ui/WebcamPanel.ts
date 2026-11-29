@@ -1,4 +1,4 @@
-import { GESTURE_DISPLAY_NAMES } from '../config/spells';
+import { GESTURE_DISPLAY_NAMES } from '../config/seals';
 import type { EventBus } from '../systems/EventBus';
 import type { CameraStatusEvent, VisionSnapshot } from '../types/vision';
 import type { VisionService } from '../vision/VisionService';

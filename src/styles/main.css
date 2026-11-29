@@ -133,28 +133,167 @@ body,
   gap: 8px;
 }
 
-.combo-bar {
-  min-width: 360px;
-  padding: 8px 14px;
-}
-
-.combo-header {
+.hud-bottom-right {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 4px;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
 }
 
-.combo-mult {
+.hud-hint {
   font-family: 'Cinzel', Georgia, serif;
-  font-size: 1.05rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-gold-dim);
+  border-radius: 6px;
+  padding: 6px 12px;
+}
+
+.turn-banner {
+  align-self: center;
+  margin-top: 2px;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-gold);
+  color: var(--text-parchment);
+}
+
+.turn-banner.turn-player_turn {
+  border-color: var(--success-color);
+  color: var(--success-color);
+}
+
+.turn-banner.turn-enemy_turn {
+  border-color: var(--danger-color);
+  color: #ff8e9b;
+}
+
+.turn-banner.turn-reward {
+  border-color: var(--lightning-color);
   color: var(--lightning-color);
 }
 
-.combo-chain {
-  font-size: 0.95rem;
+.craft-card {
+  min-width: 380px;
+  padding: 8px 14px;
+}
+
+.craft-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.tempo-label {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 1rem;
+  color: var(--text-muted);
+}
+
+.craft-sequence {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.rune-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--border-gold-dim);
+  font-size: 1.4rem;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.rune-slot.empty {
+  color: var(--border-gold-dim);
+}
+
+.rune-slot.filled {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 0 12px currentColor;
+}
+
+.rune-arrow {
+  color: var(--text-muted);
+}
+
+.tempo-track {
+  height: 8px;
+  background: rgba(255, 255, 255, 0.09);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.tempo-fill {
+  width: 0%;
+  height: 100%;
+  background: var(--text-muted);
+  transition: width 0.1s linear, background 0.15s ease;
+}
+
+.tier-blitz {
+  color: #ffd54f;
+}
+
+.tier-swift {
+  color: #5cd68d;
+}
+
+.tier-steady {
   color: var(--text-parchment);
-  letter-spacing: 0.02em;
+}
+
+.tier-slow {
+  color: #ff8e9b;
+}
+
+.tempo-fill.tier-blitz {
+  background: #ffd54f;
+}
+
+.tempo-fill.tier-swift {
+  background: #5cd68d;
+}
+
+.tempo-fill.tier-steady {
+  background: #b7a98a;
+}
+
+.tempo-fill.tier-slow {
+  background: #e04f5f;
+}
+
+.last-cast {
+  margin-top: 8px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.last-cast.discovered {
+  color: var(--lightning-color);
+  font-weight: 700;
+}
+
+.last-cast.fizzled {
+  color: #ff8e9b;
+}
+
+.seal-slot.locked {
+  opacity: 0.35;
+  filter: grayscale(0.8);
 }
 
 .spell-bar {
@@ -394,4 +533,96 @@ body,
 
 .arcane-btn-danger:hover {
   background: rgba(224, 79, 95, 0.3);
+}
+
+/* Grimório */
+.grimoire-toggle {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  z-index: 25;
+  flex: none;
+  padding: 8px 14px;
+  font-size: 0.78rem;
+  background: var(--bg-panel);
+}
+
+.grimoire-panel {
+  position: fixed;
+  top: 16px;
+  left: 16px;
+  bottom: 16px;
+  width: 340px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  background: rgba(14, 10, 24, 0.96);
+  border: 1.5px solid var(--border-gold);
+  border-radius: 10px;
+  padding: 12px;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75), inset 0 0 14px rgba(201, 162, 75, 0.14);
+}
+
+.grimoire-panel.hidden {
+  display: none;
+}
+
+.grimoire-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.grimoire-header .arcane-btn {
+  flex: none;
+}
+
+.grimoire-count {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.grimoire-list {
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.grimoire-entry {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-gold-dim);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.grimoire-entry.discovered {
+  border-color: var(--border-gold);
+}
+
+.grimoire-entry.locked {
+  opacity: 0.7;
+}
+
+.grimoire-entry-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.9rem;
+}
+
+.grimoire-seals {
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+.grimoire-desc {
+  margin-top: 4px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
 }

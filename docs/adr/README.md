@@ -12,7 +12,8 @@ Este diretório armazena todas as decisões arquiteturais relevantes do projeto 
 | [0004](./0004-arquitetura-desacoplada-e-loop-visao.md) | Arquitetura desacoplada, EventBus e separação de FPS | Aceito |
 | [0005](./0005-estrategia-de-testes-automatizados.md) | Estratégia de testes automatizados com Vitest e Ports/Adapters | Aceito |
 | [0006](./0006-migracao-phaser-4-e-pnpm.md) | Migração para Phaser 4 e gerenciador de pacotes pnpm | Aceito |
-| [0007](./0007-primeira-pessoa-turboturn-e-combos.md) | Combate em primeira pessoa (Blobber 2.5D) e sistema Turboturn | Aceito |
+| [0007](./0007-primeira-pessoa-turboturn-e-combos.md) | Combate em primeira pessoa (Blobber 2.5D) e sistema Turboturn | Parcialmente substituído pelo 0008 |
+| [0008](./0008-jutsus-por-selos-descoberta-e-progressao.md) | Magias por selos, descoberta de receitas e progressão | Aceito |
 
 ---
 

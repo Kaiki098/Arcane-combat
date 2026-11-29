@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { NormalizedLandmark } from '../../src/types/vision';
+import type { NormalizedLandmark, RecognizedGesture } from '../../src/types/vision';
 import { GestureRecognizer } from '../../src/vision/GestureRecognizer';
 
 interface SyntheticHandOptions {
@@ -9,12 +9,29 @@ interface SyntheticHandOptions {
     ring: boolean;
     pinky: boolean;
   };
+  thumb?: boolean;
   /** Centro da palma (landmark 9) */
   palmX?: number;
   palmY?: number;
   /** Rotação em radianos ao redor do pulso para testar invariância */
   rotationRad?: number;
+  /** Espelha a mão horizontalmente (simula a outra mão) */
+  mirrored?: boolean;
 }
+
+type PoseName = Exclude<RecognizedGesture, 'none'>;
+
+const POSES: Record<PoseName, SyntheticHandOptions> = {
+  open_palm: { extended: { index: true, middle: true, ring: true, pinky: true } },
+  closed_fist: { extended: { index: false, middle: false, ring: false, pinky: false } },
+  one_finger: { extended: { index: true, middle: false, ring: false, pinky: false } },
+  two_fingers: { extended: { index: true, middle: true, ring: false, pinky: false } },
+  three_fingers: { extended: { index: true, middle: true, ring: true, pinky: false } },
+  shaka: {
+    extended: { index: false, middle: false, ring: false, pinky: true },
+    thumb: true,
+  },
+};
 
 function rotatePoint(
   x: number,
@@ -46,11 +63,17 @@ function createSyntheticHand(options: SyntheticHandOptions): NormalizedLandmark[
   const raw: Array<[number, number]> = new Array(21);
   raw[0] = [wx, wy];
 
-  // Polegar (1..4)
-  raw[1] = [wx - 0.05, wy - 0.03];
-  raw[2] = [wx - 0.08, wy - 0.07];
-  raw[3] = [wx - 0.1, wy - 0.11];
-  raw[4] = [wx - 0.12, wy - 0.14];
+  // Polegar (1..4): estendido para fora ou recolhido sobre a palma
+  raw[1] = [wx - 0.04, wy - 0.02];
+  if (options.thumb) {
+    raw[2] = [wx - 0.075, wy - 0.05];
+    raw[3] = [wx - 0.11, wy - 0.075];
+    raw[4] = [wx - 0.145, wy - 0.1];
+  } else {
+    raw[2] = [wx - 0.04, wy - 0.07];
+    raw[3] = [wx - 0.03, wy - 0.1];
+    raw[4] = [wx - 0.03, wy - 0.12];
+  }
 
   const fingerConfigs: Array<{
     key: keyof SyntheticHandOptions['extended'];
@@ -80,99 +103,117 @@ function createSyntheticHand(options: SyntheticHandOptions): NormalizedLandmark[
     }
   }
 
-  return raw.map(([x, y]) => rotatePoint(x, y, wx, wy, angle));
+  return raw.map(([x, y]) => {
+    const px = options.mirrored ? 2 * palmX - x : x;
+    return rotatePoint(px, y, wx, wy, angle);
+  });
 }
 
-describe('GestureRecognizer', () => {
-  it('classifica corretamente mão aberta (Fogo), punho (Gelo) e dois dedos (Raio)', () => {
-    const recognizer = new GestureRecognizer();
+function pose(name: PoseName, extra: Partial<SyntheticHandOptions> = {}): NormalizedLandmark[] {
+  return createSyntheticHand({ ...POSES[name], ...extra });
+}
 
-    const openPalm = createSyntheticHand({
-      extended: { index: true, middle: true, ring: true, pinky: true },
-    });
-    const closedFist = createSyntheticHand({
-      extended: { index: false, middle: false, ring: false, pinky: false },
-    });
-    const twoFingers = createSyntheticHand({
-      extended: { index: true, middle: true, ring: false, pinky: false },
-    });
+describe('GestureRecognizer — classificação', () => {
+  const recognizer = new GestureRecognizer();
 
-    expect(recognizer.classifyLandmarks(openPalm)).toBe('open_palm');
-    expect(recognizer.classifyLandmarks(closedFist)).toBe('closed_fist');
-    expect(recognizer.classifyLandmarks(twoFingers)).toBe('two_fingers');
+  it.each(Object.keys(POSES) as PoseName[])('reconhece o gesto %s', (name) => {
+    expect(recognizer.classifyLandmarks(pose(name))).toBe(name);
+  });
+
+  it('retorna none sem mão ou com landmarks incompletos', () => {
     expect(recognizer.classifyLandmarks(null)).toBe('none');
+    expect(recognizer.classifyLandmarks(pose('open_palm').slice(0, 10))).toBe('none');
   });
 
-  it('mantém reconhecimento invariante quando a mão está inclinada em 70 graus', () => {
-    const recognizer = new GestureRecognizer();
-    const tiltedTwoFingers = createSyntheticHand({
-      extended: { index: true, middle: true, ring: false, pinky: false },
-      rotationRad: (70 * Math.PI) / 180,
+  it('ignora o polegar em punho e em 1 dedo, mas o exige no shaka', () => {
+    const fistWithThumb = createSyntheticHand({ ...POSES.closed_fist, thumb: true });
+    const oneFingerWithThumb = createSyntheticHand({ ...POSES.one_finger, thumb: true });
+    expect(recognizer.classifyLandmarks(fistWithThumb)).toBe('closed_fist');
+    expect(recognizer.classifyLandmarks(oneFingerWithThumb)).toBe('one_finger');
+
+    // Só o mindinho levantado, sem polegar estendido, não é shaka
+    const pinkyOnly = createSyntheticHand({
+      extended: { index: false, middle: false, ring: false, pinky: true },
     });
-
-    expect(recognizer.classifyLandmarks(tiltedTwoFingers)).toBe('two_fingers');
+    expect(recognizer.classifyLandmarks(pinkyOnly)).toBe('none');
   });
 
-  it('aplica estabilização temporal e histerese contra ruído de 1 frame', () => {
+  it.each(Object.keys(POSES) as PoseName[])(
+    'mantém %s invariante a inclinação de 70° e à mão espelhada',
+    (name) => {
+      const tilted = pose(name, { rotationRad: (70 * Math.PI) / 180 });
+      const mirrored = pose(name, { mirrored: true });
+      const mirroredTilted = pose(name, { mirrored: true, rotationRad: (-50 * Math.PI) / 180 });
+
+      expect(recognizer.classifyLandmarks(tilted)).toBe(name);
+      expect(recognizer.classifyLandmarks(mirrored)).toBe(name);
+      expect(recognizer.classifyLandmarks(mirroredTilted)).toBe(name);
+    },
+  );
+});
+
+describe('GestureRecognizer — estabilização temporal', () => {
+  it('expõe a janela por gesto e aceita valor único', () => {
+    const perGesture = new GestureRecognizer({
+      stabilizationMs: { default: 100, closed_fist: 300 },
+    });
+    expect(perGesture.getStabilizationMs('one_finger')).toBe(100);
+    expect(perGesture.getStabilizationMs('closed_fist')).toBe(300);
+
+    const single = new GestureRecognizer({ stabilizationMs: 180 });
+    expect(single.getStabilizationMs('shaka')).toBe(180);
+    expect(single.getStabilizationMs('closed_fist')).toBe(180);
+  });
+
+  it('confirma selos rápido, mas exige janela maior para o punho (reinício)', () => {
     const recognizer = new GestureRecognizer({
-      stabilizationMs: 180,
-      hysteresisToleranceFrames: 1,
+      stabilizationMs: { default: 100, closed_fist: 300 },
+      hysteresisToleranceFrames: 0,
     });
 
-    const fireHand = createSyntheticHand({
-      extended: { index: true, middle: true, ring: true, pinky: true },
-    });
-    const iceHand = createSyntheticHand({
-      extended: { index: false, middle: false, ring: false, pinky: false },
-    });
+    // Selo confirma após 100 ms
+    expect(recognizer.evaluate(pose('one_finger'), 0).stableGesture).toBe('none');
+    expect(recognizer.evaluate(pose('one_finger'), 99).stableGesture).toBe('none');
+    expect(recognizer.evaluate(pose('one_finger'), 100).stableGesture).toBe('one_finger');
 
-    // Inicia detecção de Fogo em t=0 -> ainda não estabilizou
-    const e1 = recognizer.evaluate(fireHand, 0);
-    expect(e1.rawGesture).toBe('open_palm');
-    expect(e1.stableGesture).toBe('none');
-
-    // Em t=100ms -> em progresso
-    const e2 = recognizer.evaluate(fireHand, 100);
-    expect(e2.stableGesture).toBe('none');
-    expect(e2.stabilityProgress).toBeGreaterThan(0.5);
-
-    // Em t=180ms -> confirma Fogo
-    const e3 = recognizer.evaluate(fireHand, 180);
-    expect(e3.stableGesture).toBe('open_palm');
-    expect(e3.stabilityProgress).toBe(1);
-
-    // 1 frame de ruído (punho isolado) é absorvido pela histerese sem trocar a magia
-    const noise = recognizer.evaluate(iceHand, 240);
-    expect(noise.stableGesture).toBe('open_palm');
-
-    // Volta para Fogo -> continua estável
-    const back = recognizer.evaluate(fireHand, 300);
-    expect(back.stableGesture).toBe('open_palm');
+    // Punho só confirma após 300 ms
+    recognizer.evaluate(pose('closed_fist'), 200);
+    expect(recognizer.evaluate(pose('closed_fist'), 499).stableGesture).toBe('one_finger');
+    expect(recognizer.evaluate(pose('closed_fist'), 500).stableGesture).toBe('closed_fist');
   });
 
-  it('mapeia a mira com espelhamento horizontal e deadzone de borda', () => {
+  it('não confirma uma pose transitória mais curta que a janela', () => {
     const recognizer = new GestureRecognizer({
-      aimMarginMin: 0.15,
-      aimMarginMax: 0.85,
+      stabilizationMs: { default: 130, closed_fist: 280 },
+      hysteresisToleranceFrames: 0,
     });
+    const stableHistory: RecognizedGesture[] = [];
+    const feed = (name: PoseName, t: number) => {
+      stableHistory.push(recognizer.evaluate(pose(name), t).stableGesture);
+    };
 
-    // Mão no centro (0.5, 0.5) -> mira no centro (0.5, 0.5)
-    const centerHand = createSyntheticHand({
-      extended: { index: true, middle: true, ring: true, pinky: true },
-      palmX: 0.5,
-      palmY: 0.5,
-    });
-    const centerAim = recognizer.computeAimPoint(centerHand);
-    expect(centerAim?.x).toBeCloseTo(0.5, 2);
-    expect(centerAim?.y).toBeCloseTo(0.5, 2);
+    // Estabiliza o punho
+    feed('closed_fist', 0);
+    feed('closed_fist', 280);
+    expect(stableHistory[stableHistory.length - 1]).toBe('closed_fist');
 
-    // Mão próxima da borda esquerda da câmera (x=0.1) -> espelhada vai para direita (x=1.0)
-    const rightMirroredHand = createSyntheticHand({
-      extended: { index: true, middle: true, ring: true, pinky: true },
-      palmX: 0.1,
-      palmY: 0.1,
-    });
-    const edgeAim = recognizer.computeAimPoint(rightMirroredHand);
-    expect(edgeAim).toEqual({ x: 1, y: 0 });
+    // Passa por 1 dedo por ~66 ms antes de chegar em 3 dedos (transição ✊ → 3 dedos)
+    feed('one_finger', 300);
+    feed('one_finger', 333);
+    feed('three_fingers', 366);
+    feed('three_fingers', 496);
+
+    expect(stableHistory).not.toContain('one_finger');
+    expect(stableHistory[stableHistory.length - 1]).toBe('three_fingers');
+  });
+
+  it('zera o estado quando a mão some', () => {
+    const recognizer = new GestureRecognizer({ stabilizationMs: 0 });
+    expect(recognizer.evaluate(pose('open_palm'), 0).stableGesture).toBe('open_palm');
+
+    const lost = recognizer.evaluate(null, 50);
+    expect(lost.handDetected).toBe(false);
+    expect(lost.stableGesture).toBe('none');
+    expect(lost.rawGesture).toBe('none');
   });
 });

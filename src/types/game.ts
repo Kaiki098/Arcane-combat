@@ -13,17 +13,32 @@ export interface StatusEffect {
   speedMultiplier: number;
 }
 
-export interface SpellDefinition {
+export type SpellTarget = 'focus' | 'all';
+
+/** Receita de magia: combinação ordenada de selos elementais. */
+export interface SpellRecipe {
+  id: string;
+  name: string;
+  seals: SpellElement[];
+  /** Elemento da magia: define a efetividade contra o elemento do inimigo */
+  element: SpellElement;
+  basePower: number;
+  target: SpellTarget;
+  applies?: StatusEffect;
+  guaranteedCrit?: boolean;
+  /** Multiplicador extra contra inimigos sob efeito de slow (ex.: 1.6) */
+  bonusVsSlowed?: number;
+  description: string;
+}
+
+export interface SealDefinition {
   element: SpellElement;
   name: string;
   gesture: Exclude<RecognizedGesture, 'none'>;
   gestureLabel: string;
-  damage: number;
-  cooldownMs: number;
-  projectileSpeed: number;
+  glyph: string;
   colorHex: number;
   cssColor: string;
-  statusEffect?: StatusEffect;
 }
 
 export interface EnemyArchetype {
@@ -47,23 +62,37 @@ export interface DamageResult {
   statusEffect: StatusEffect | null;
 }
 
-export type TurnPhase = 'player_turn' | 'enemy_turn' | 'advancing';
+export type TurnPhase = 'player_turn' | 'enemy_turn' | 'advancing' | 'reward';
+
+export interface TempoInfo {
+  elapsedMs: number;
+  tierId: string;
+  label: string;
+  multiplier: number;
+}
+
+export interface LastCastInfo {
+  name: string;
+  tierLabel: string;
+  discovered: boolean;
+  fizzled: boolean;
+}
 
 export interface GameStateSnapshot {
   hp: number;
   maxHp: number;
   score: number;
-  wave: number;
   floor: number;
   roomNumber: number;
   totalRoomsInFloor: number;
   enemiesDefeated: number;
-  activeSpell: SpellElement | null;
   turnPhase: TurnPhase;
   chargesRemaining: number;
   maxCharges: number;
-  comboChain: SpellElement[];
-  comboMultiplier: number;
-  lastReactionName: string | null;
+  activeGesture: RecognizedGesture;
+  sealSequence: SpellElement[];
+  unlockedSeals: SpellElement[];
+  tempo: TempoInfo | null;
+  lastCast: LastCastInfo | null;
   isGameOver: boolean;
 }

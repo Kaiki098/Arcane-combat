@@ -1,38 +1,47 @@
 import { getElementalMatchup } from '../config/elements';
-import { SPELL_DEFINITIONS } from '../config/spells';
-import type { DamageResult, EnemyElement, SpellElement } from '../types/game';
+import type { DamageResult, EnemyElement, SpellRecipe } from '../types/game';
 
-export interface DamageOptions {
+export interface RecipeDamageOptions {
   /** Valor aleatório [0..1) injetável para testes determinísticos */
   randomValue?: number;
   /** Chance de acerto crítico (padrão 12%) */
   critChance?: number;
   /** Multiplicador de dano crítico (padrão 1.5x) */
   critMultiplier?: number;
-  /** Multiplicador acumulado da cadeia de combo Turboturn */
-  comboMultiplier?: number;
-  /** Força acerto crítico (ex.: reação elemental Choque Térmico) */
-  guaranteedCrit?: boolean;
+  /** Multiplicador pela velocidade de criação da magia */
+  tempoMultiplier?: number;
+  /** Multiplicador de maestria da receita */
+  masteryMultiplier?: number;
+  /** O alvo está sob efeito de slow (ativa bonusVsSlowed da receita) */
+  targetIsSlowed?: boolean;
 }
 
 export class CombatSystem {
-  public calculateDamage(
-    spellElement: SpellElement,
+  public calculateRecipeDamage(
+    recipe: SpellRecipe,
     enemyElement: EnemyElement,
-    options: DamageOptions = {},
+    options: RecipeDamageOptions = {},
   ): DamageResult {
-    const spell = SPELL_DEFINITIONS[spellElement];
-    const matchup = getElementalMatchup(spellElement, enemyElement);
+    const matchup = getElementalMatchup(recipe.element, enemyElement);
 
     const critChance = options.critChance ?? 0.12;
     const critMultiplier = options.critMultiplier ?? 1.5;
-    const comboMultiplier = options.comboMultiplier ?? 1.0;
+    const tempoMultiplier = options.tempoMultiplier ?? 1.0;
+    const masteryMultiplier = options.masteryMultiplier ?? 1.0;
     const roll = options.randomValue ?? Math.random();
-    const isCritical = Boolean(options.guaranteedCrit) || roll < critChance;
+
+    const isCritical = Boolean(recipe.guaranteedCrit) || roll < critChance;
+    const slowedBonus =
+      options.targetIsSlowed && recipe.bonusVsSlowed ? recipe.bonusVsSlowed : 1.0;
 
     const totalMultiplier =
-      matchup.multiplier * comboMultiplier * (isCritical ? critMultiplier : 1);
-    const finalDamage = Math.max(1, Math.round(spell.damage * totalMultiplier));
+      matchup.multiplier *
+      tempoMultiplier *
+      masteryMultiplier *
+      slowedBonus *
+      (isCritical ? critMultiplier : 1);
+
+    const finalDamage = Math.max(1, Math.round(recipe.basePower * totalMultiplier));
 
     let feedbackLabel = matchup.label;
     if (isCritical && matchup.effectiveness === 'super_effective') {
@@ -42,6 +51,9 @@ export class CombatSystem {
     } else if (isCritical && feedbackLabel) {
       feedbackLabel = `CRÍTICO • ${feedbackLabel}`;
     }
+    if (!feedbackLabel && slowedBonus > 1) {
+      feedbackLabel = 'CONDUTIVIDADE!';
+    }
 
     return {
       finalDamage,
@@ -49,7 +61,7 @@ export class CombatSystem {
       effectiveness: matchup.effectiveness,
       isCritical,
       feedbackLabel,
-      statusEffect: spell.statusEffect ? { ...spell.statusEffect } : null,
+      statusEffect: recipe.applies ? { ...recipe.applies } : null,
     };
   }
 }

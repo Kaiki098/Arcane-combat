@@ -1,31 +1,30 @@
 # Roadmap — Arcane Combat
 
-Este documento organiza a evolução do **Arcane Combat**, separando o escopo obrigatório do **MVP (Fase 1)** das expansões planejadas para as próximas fases.
+Este documento organiza a evolução do **Arcane Combat**, separando o que já compõe a base atual das expansões planejadas.
 
 ---
 
-## Fase 1 — MVP (Escopo Atual)
+## Fase 1 — MVP Atual (Implementado)
 
-Baseado integralmente em [PROJECT_SPEC.md](../PROJECT_SPEC.md):
-- Pipeline de visão computacional 100% no navegador (**OpenCV.js** com CLAHE + energia de movimento; **MediaPipe** `HandLandmarker` com 21 landmarks).
-- Reconhecimento dos 3 gestos com estabilização temporal: **Fogo** (mão aberta), **Gelo** (punho fechado) e **Raio** (dois dedos).
-- Mira livre controlada pela posição da mão na webcam (retículo suavizado + espelhamento horizontal).
-- 3 tipos de inimigos (**Fogo**, **Gelo**, **Neutro**) com efetividade elemental, slow e stun.
-- Sobrevivência em arena 2D (Phaser 3) com estética de fantasia medieval, HUD completo, painel da webcam com esqueleto e telas de início/encerramento.
-- Suíte de testes automatizados com **Vitest** para lógica pura e contratos de visão.
+- Pipeline de visão computacional 100% no navegador (**OpenCV.js** com CLAHE + `cv.absdiff`; **MediaPipe** `HandLandmarker` com 21 landmarks a ~30 FPS).
+- **Combate em Primeira Pessoa (2.5D)** com progressão por andares e salas (`DungeonScene`, `DungeonSystem`), incluindo Guardiões no fim de cada andar.
+- **Magias por Selos e Lançamento Explícito (`SealSystem`):**
+  - Selos elementais: **Fogo (`☝️`)**, **Gelo (`3 dedos`)** e **Raio (`🤙`)**.
+  - **Punho (`✊`)** reinicia a criação e **Mão Aberta (`🖐️`)** lança a magia.
+- **Descoberta de Receitas e Grimório Persistente (`RecipeBook`, `GrimoireStore`):** 12 receitas ocultas que o jogador descobre experimentando e registra em `localStorage`.
+- **Dano por Velocidade (`TempoSystem`):** multiplicador baseado no tempo por selo (*RELÂMPAGO*, *VELOZ*, *NORMAL*, *LENTO*).
+- **Progressão Roguelite (`ProgressionSystem`):** começa apenas com Fogo, ensina Gelo e Raio nas salas iniciais e oferece draft de 3 cartas (Dicas, Vitalidade, Carga Extra, Maestria, Recuperação).
+- Suíte de testes automatizados com **Vitest** (79 testes).
 
 ---
 
-## Fase 2 — Combos e Progressão Roguelite (Inspiração: *Vampire Crawlers*)
+## Fase 2 — Expansões Futuras
 
-Expansões planejadas aproveitando a separação modular em `src/systems/`:
-
-1. **Cadeias de Combo ("Arcane Turboturn"):**
-   - Alternar gestos em sequência (ex.: **Gelo** → **Raio** → **Fogo**) ativa multiplicadores crescentes de dano (`1.5x → 2x → 3x`) e reações elementais especiais (como *Condutividade* em alvos congelados ou *Explosão Térmica*).
-   - Recompensa o jogador por variar e encadear gestos com precisão na webcam.
-2. **Draft de Pergaminhos e Evoluções entre Waves:**
-   - Ao finalizar uma wave ou preencher a barra de XP, exibir 3 cartas/pergaminhos de melhoria (ex.: *Fogo Triplo*, *Raio em Cadeia*, *Aura Congelante*, *Fusão Elemental*).
-   - Seleção interativa **apontando com o retículo da mão** sobre a carta desejada.
-3. **Andares, Chefes e Meta-Progressão:**
-   - Estruturar a sobrevivência em andares temáticos culminando em um **Boss** ao final de cada ciclo.
-   - Sistema de essências/moedas arcanas persistidas localmente (`localStorage`) para desbloquear melhorias permanentes entre partidas.
+1. **4º Elemento (Gesto `✌️` já reservado no `GestureRecognizer`):**
+   - Novo selo elemental (ex.: **Terra** ou **Arcano**) expandindo exponencialmente as combinações de 2 e 3 selos no Grimório.
+2. **Efeitos Sonoros e Trilha Medieval:**
+   - Feedback sonoro ao selar runas, lançar magias, descobrir novas magias e enfrentar chefes.
+3. **Meta-Progressão entre Partidas:**
+   - Essências arcanas acumuladas para desbloquear melhorias permanentes ou personagens iniciais diferentes.
+4. **Calibração Assistida da Webcam:**
+   - Tela opcional de calibração rápida para ajustar limiares do polegar (`🤙`) conforme a iluminação e câmera do usuário.

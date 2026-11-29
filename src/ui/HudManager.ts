@@ -1,13 +1,17 @@
-import { SPELL_DEFINITIONS } from '../config/spells';
+import { SEAL_DEFINITIONS, SEAL_ORDER } from '../config/seals';
 import type { EventBus } from '../systems/EventBus';
-import type { GameStateSnapshot, SpellElement } from '../types/game';
+import type { GameStateSnapshot, SpellElement, TurnPhase } from '../types/game';
 import type { VisionSnapshot } from '../types/vision';
 
-const SPELL_ICONS: Record<SpellElement, string> = {
-  fire: '🔥 Fogo',
-  ice: '❄️ Gelo',
-  lightning: '⚡ Raio',
+const TURN_LABELS: Record<TurnPhase, string> = {
+  player_turn: 'SEU TURNO — monte sua magia',
+  enemy_turn: 'TURNO INIMIGO',
+  advancing: 'Avançando pela masmorra...',
+  reward: 'RECOMPENSA',
 };
+
+/** Tempo por selo (ms) a partir do qual a barra de pulso arcano zera. */
+const TEMPO_METER_SLOW_MS = 1200;
 
 export class HudManager {
   private readonly unsubscribers: Array<() => void> = [];
@@ -16,10 +20,13 @@ export class HudManager {
   private scoreEl!: HTMLDivElement;
   private locationEl!: HTMLDivElement;
   private chargesEl!: HTMLDivElement;
-  private comboChainEl!: HTMLDivElement;
-  private comboMultEl!: HTMLDivElement;
+  private turnEl!: HTMLDivElement;
+  private sequenceEl!: HTMLDivElement;
+  private tempoLabelEl!: HTMLElement;
+  private tempoFillEl!: HTMLDivElement;
+  private lastCastEl!: HTMLDivElement;
   private handAlertEl!: HTMLDivElement;
-  private readonly spellSlots = new Map<SpellElement, HTMLDivElement>();
+  private readonly sealSlots = new Map<SpellElement, HTMLDivElement>();
 
   constructor(
     private readonly root: HTMLElement,
@@ -30,6 +37,18 @@ export class HudManager {
   }
 
   private renderBaseMarkup(): void {
+    const sealSlotsMarkup = SEAL_ORDER.map((element) => {
+      const seal = SEAL_DEFINITIONS[element];
+      return `
+        <div class="spell-slot seal-slot spell-${element}" data-seal="${element}">
+          <div class="spell-name" style="color: ${seal.cssColor}">
+            <span class="seal-glyph">${seal.glyph}</span> ${seal.name}
+          </div>
+          <div class="spell-gesture">${seal.gestureLabel}</div>
+        </div>
+      `;
+    }).join('');
+
     this.root.innerHTML = `
       <div class="hud-top">
         <div class="hud-card">
@@ -46,7 +65,7 @@ export class HudManager {
             <div id="hud-location" class="stat-value">Andar 1 • 1/4</div>
           </div>
           <div>
-            <div class="hud-title">Cargas Turboturn</div>
+            <div class="hud-title">Lançamentos</div>
             <div id="hud-charges" class="stat-value">● ● ● ●</div>
           </div>
           <div>
@@ -56,31 +75,26 @@ export class HudManager {
         </div>
       </div>
 
+      <div id="hud-turn" class="turn-banner"></div>
+
       <div class="hud-bottom">
         <div class="hud-bottom-left">
-          <div class="hud-card combo-bar">
-            <div class="combo-header">
-              <span class="hud-title">Cadeia de Combo</span>
-              <strong id="hud-combo-mult" class="combo-mult">x1.0</strong>
+          <div class="hud-card craft-card">
+            <div class="craft-head">
+              <span class="hud-title">Criação de Magia</span>
+              <strong id="hud-tempo-label" class="tempo-label">—</strong>
             </div>
-            <div id="hud-combo-chain" class="combo-chain">Aguardando gesto...</div>
+            <div id="hud-sequence" class="craft-sequence"></div>
+            <div class="tempo-track"><div id="hud-tempo-fill" class="tempo-fill"></div></div>
+            <div id="hud-last-cast" class="last-cast"></div>
           </div>
-          <div class="spell-bar">
-            ${(['fire', 'ice', 'lightning'] as const)
-              .map((el) => {
-                const spell = SPELL_DEFINITIONS[el];
-                return `
-                  <div class="spell-slot spell-${el}" data-spell="${el}">
-                    <div class="spell-name" style="color: ${spell.cssColor}">${spell.name}</div>
-                    <div class="spell-gesture">${spell.gestureLabel}</div>
-                  </div>
-                `;
-              })
-              .join('')}
-          </div>
+          <div class="spell-bar">${sealSlotsMarkup}</div>
         </div>
-        <div id="hud-hand-alert" class="hand-alert">
-          Mão fora de alcance — posicione sua mão diante da webcam
+        <div class="hud-bottom-right">
+          <div id="hud-hand-alert" class="hand-alert">
+            Mão fora de alcance — posicione sua mão diante da webcam
+          </div>
+          <div class="hud-hint">✊ reinicia • 🖐️ lança</div>
         </div>
       </div>
     `;
@@ -90,13 +104,16 @@ export class HudManager {
     this.scoreEl = this.root.querySelector('#hud-score') as HTMLDivElement;
     this.locationEl = this.root.querySelector('#hud-location') as HTMLDivElement;
     this.chargesEl = this.root.querySelector('#hud-charges') as HTMLDivElement;
-    this.comboChainEl = this.root.querySelector('#hud-combo-chain') as HTMLDivElement;
-    this.comboMultEl = this.root.querySelector('#hud-combo-mult') as HTMLDivElement;
+    this.turnEl = this.root.querySelector('#hud-turn') as HTMLDivElement;
+    this.sequenceEl = this.root.querySelector('#hud-sequence') as HTMLDivElement;
+    this.tempoLabelEl = this.root.querySelector('#hud-tempo-label') as HTMLElement;
+    this.tempoFillEl = this.root.querySelector('#hud-tempo-fill') as HTMLDivElement;
+    this.lastCastEl = this.root.querySelector('#hud-last-cast') as HTMLDivElement;
     this.handAlertEl = this.root.querySelector('#hud-hand-alert') as HTMLDivElement;
 
-    for (const el of ['fire', 'ice', 'lightning'] as const) {
-      const slot = this.root.querySelector(`[data-spell="${el}"]`) as HTMLDivElement;
-      this.spellSlots.set(el, slot);
+    for (const element of SEAL_ORDER) {
+      const slot = this.root.querySelector(`[data-seal="${element}"]`) as HTMLDivElement;
+      this.sealSlots.set(element, slot);
     }
   }
 
@@ -127,21 +144,75 @@ export class HudManager {
     this.scoreEl.textContent = String(state.score);
     this.locationEl.textContent = `Andar ${state.floor} • ${state.roomNumber}/${state.totalRoomsInFloor}`;
 
-    const dots = Array.from({ length: state.maxCharges }, (_, i) =>
+    this.chargesEl.textContent = Array.from({ length: state.maxCharges }, (_, i) =>
       i < state.chargesRemaining ? '●' : '○',
     ).join(' ');
-    this.chargesEl.textContent =
-      state.turnPhase === 'enemy_turn' ? 'Turno Inimigo' : dots;
 
-    this.comboMultEl.textContent = `x${state.comboMultiplier.toFixed(1)}`;
-    this.comboChainEl.textContent =
-      state.comboChain.length > 0
-        ? state.comboChain.map((el) => SPELL_ICONS[el]).join(' → ')
-        : 'Alterne gestos para multiplicar o dano!';
+    this.turnEl.textContent = TURN_LABELS[state.turnPhase];
+    this.turnEl.className = `turn-banner turn-${state.turnPhase}`;
 
-    for (const [element, slot] of this.spellSlots.entries()) {
-      slot.classList.toggle('active', state.activeSpell === element);
+    this.renderSequence(state);
+    this.renderTempo(state);
+    this.renderLastCast(state);
+
+    const unlocked = new Set(state.unlockedSeals);
+    for (const [element, slot] of this.sealSlots.entries()) {
+      const seal = SEAL_DEFINITIONS[element];
+      const isUnlocked = unlocked.has(element);
+      slot.classList.toggle('locked', !isUnlocked);
+      slot.classList.toggle('active', isUnlocked && state.activeGesture === seal.gesture);
+      const glyph = slot.querySelector('.seal-glyph');
+      if (glyph) glyph.textContent = isUnlocked ? seal.glyph : '🔒';
     }
+  }
+
+  private renderSequence(state: GameStateSnapshot): void {
+    const slots = Array.from({ length: 3 }, (_, index) => {
+      const element = state.sealSequence[index];
+      if (!element) return '<span class="rune-slot empty">◌</span>';
+      const seal = SEAL_DEFINITIONS[element];
+      return `<span class="rune-slot filled" style="border-color: ${seal.cssColor}; color: ${seal.cssColor}">${seal.glyph}</span>`;
+    });
+    this.sequenceEl.innerHTML = slots.join('<span class="rune-arrow">→</span>');
+  }
+
+  private renderTempo(state: GameStateSnapshot): void {
+    const tempo = state.tempo;
+    if (!tempo || state.sealSequence.length === 0) {
+      this.tempoLabelEl.textContent = '—';
+      this.tempoLabelEl.className = 'tempo-label';
+      this.tempoFillEl.style.width = '0%';
+      this.tempoFillEl.className = 'tempo-fill';
+      return;
+    }
+
+    const msPerSeal = tempo.elapsedMs / Math.max(1, state.sealSequence.length);
+    const fill = Math.max(0, Math.min(1, 1 - msPerSeal / TEMPO_METER_SLOW_MS));
+
+    this.tempoLabelEl.textContent = `${tempo.label} ×${tempo.multiplier.toFixed(1)}`;
+    this.tempoLabelEl.className = `tempo-label tier-${tempo.tierId}`;
+    this.tempoFillEl.style.width = `${Math.round(fill * 100)}%`;
+    this.tempoFillEl.className = `tempo-fill tier-${tempo.tierId}`;
+  }
+
+  private renderLastCast(state: GameStateSnapshot): void {
+    const cast = state.lastCast;
+    if (!cast) {
+      this.lastCastEl.textContent = 'Monte selos e abra a mão para lançar.';
+      this.lastCastEl.className = 'last-cast';
+      return;
+    }
+
+    if (cast.fizzled) {
+      this.lastCastEl.textContent = `Falhou: combinação sem efeito (${cast.tierLabel})`;
+      this.lastCastEl.className = 'last-cast fizzled';
+      return;
+    }
+
+    this.lastCastEl.textContent = cast.discovered
+      ? `Descoberta: ${cast.name}! (${cast.tierLabel})`
+      : `${cast.name} — ${cast.tierLabel}`;
+    this.lastCastEl.className = cast.discovered ? 'last-cast discovered' : 'last-cast';
   }
 
   public dispose(): void {

@@ -1,6 +1,6 @@
 # ADR 0007: Combate em Primeira Pessoa (Blobber 2.5D) e Sistema Turboturn
 
-- **Status:** Aceito
+- **Status:** Parcialmente substituído pelo [ADR 0008](./0008-jutsus-por-selos-descoberta-e-progressao.md)
 - **Data:** 2026-11-28
 - **Substitui:** [ADR 0003](./0003-mecanica-de-mira-e-disparo.md)
 

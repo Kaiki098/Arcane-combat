@@ -1,20 +1,37 @@
+import type { RecognizedGesture } from '../types/vision';
+
 export const GAME_WIDTH = 1280;
 export const GAME_HEIGHT = 720;
+
+/**
+ * Janelas de estabilização temporal por gesto (ms).
+ * - Selos confirmam rápido para permitir criação veloz de magias.
+ * - O punho (reinício) exige mais tempo para não resetar quando a mão passa
+ *   por uma pose fechada ao trocar de selo.
+ * - O lançamento exige uma janela intermediária para evitar disparos acidentais.
+ */
+export const STABILIZATION_BY_GESTURE: Partial<Record<RecognizedGesture, number>> & {
+  default: number;
+} = {
+  default: 130,
+  closed_fist: 280,
+  open_palm: 160,
+};
 
 export const VISION_CONFIG = {
   PROCESS_WIDTH: 320,
   PROCESS_HEIGHT: 240,
-  /** Intervalo mínimo entre frames de visão (~18 FPS) */
-  FRAME_INTERVAL_MS: 55,
-  /** Tempo contínuo para confirmar mudança de gesto */
-  STABILIZATION_MS: 180,
+  /** Intervalo mínimo entre frames de visão (~30 FPS) */
+  FRAME_INTERVAL_MS: 33,
   /** Quantidade de frames de ruído tolerados sem resetar o gesto estável */
   HYSTERESIS_TOLERANCE_FRAMES: 1,
-  /** Deadzone de borda na webcam para alcançar os cantos da arena */
-  AIM_MARGIN_MIN: 0.15,
-  AIM_MARGIN_MAX: 0.85,
-  /** Suavização exponencial (Lerp) do retículo na cena Phaser (60 FPS) */
-  AIM_LERP_FACTOR: 0.22,
+  /**
+   * Polegar estendido: distância (ponta do polegar -> MCP do indicador) dividida
+   * pelo tamanho da palma (pulso -> MCP do médio) acima deste valor.
+   */
+  THUMB_EXTENDED_RATIO: 0.65,
+  /** Cosseno mínimo entre as falanges do polegar para considerá-lo reto */
+  THUMB_STRAIGHT_COS: 0.55,
   /** Caminho dos binários WASM locais do MediaPipe */
   MEDIAPIPE_WASM_PATH: '/wasm/mediapipe',
   /** Modelo oficial HandLandmarker (pode ser substituído por /models/hand_landmarker.task) */
@@ -24,13 +41,9 @@ export const VISION_CONFIG = {
 
 export const PLAYER_CONFIG = {
   MAX_HP: 100,
-  RADIUS: 28,
-  INVULNERABILITY_MS: 550,
 } as const;
 
-export const WAVE_CONFIG = {
-  INITIAL_SPAWN_INTERVAL_MS: 2200,
-  MIN_SPAWN_INTERVAL_MS: 750,
-  WAVE_DURATION_MS: 20000,
-  SPAWN_ACCELERATION_PER_WAVE_MS: 180,
+export const TURN_CONFIG = {
+  BASE_CHARGES: 4,
+  MAX_CHARGES: 6,
 } as const;

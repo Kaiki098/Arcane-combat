@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PLAYER_CONFIG } from '../../src/config/constants';
-import { SPELL_DEFINITIONS } from '../../src/config/spells';
+import { PLAYER_CONFIG, TURN_CONFIG } from '../../src/config/constants';
 import { GameState } from '../../src/systems/GameState';
 
 describe('GameState', () => {
@@ -18,26 +17,113 @@ describe('GameState', () => {
     expect(state.getSnapshot().hp).toBe(0);
     expect(state.getSnapshot().isGameOver).toBe(true);
 
-    // Após Game Over, não acumula pontos nem permite conjurar
+    // Após Game Over, não acumula pontos nem cura
     state.addScore(500, 1);
+    state.heal(50);
     expect(state.getSnapshot().score).toBe(120);
-    expect(state.canCastSpell('fire', 5000)).toBe(false);
+    expect(state.getSnapshot().hp).toBe(0);
   });
 
-  it('controla cooldowns independentes por magia e reinicia com reset()', () => {
+  it('cura respeita a vida máxima e a vida máxima pode aumentar', () => {
     const state = new GameState();
-    const fireCooldown = SPELL_DEFINITIONS.fire.cooldownMs;
+    state.applyPlayerDamage(50);
 
-    expect(state.canCastSpell('fire', 1000)).toBe(true);
-    state.recordSpellCast('fire', 1000);
+    state.heal(30);
+    expect(state.getSnapshot().hp).toBe(80);
+    state.heal(500);
+    expect(state.getSnapshot().hp).toBe(PLAYER_CONFIG.MAX_HP);
 
-    expect(state.canCastSpell('fire', 1000 + fireCooldown - 1)).toBe(false);
-    expect(state.canCastSpell('ice', 1000 + 10)).toBe(true);
-    expect(state.canCastSpell('fire', 1000 + fireCooldown)).toBe(true);
+    state.increaseMaxHp(20);
+    expect(state.getSnapshot().maxHp).toBe(PLAYER_CONFIG.MAX_HP + 20);
+    state.heal(20);
+    expect(state.getSnapshot().hp).toBe(PLAYER_CONFIG.MAX_HP + 20);
+
+    state.applyPlayerDamage(60);
+    state.healFraction(0.5);
+    expect(state.getSnapshot().hp).toBe(60 + Math.round((PLAYER_CONFIG.MAX_HP + 20) * 0.5));
+  });
+
+  it('controla as cargas de lançamento do turno', () => {
+    const state = new GameState();
+    expect(state.getSnapshot().chargesRemaining).toBe(TURN_CONFIG.BASE_CHARGES);
+    expect(state.getSnapshot().maxCharges).toBe(TURN_CONFIG.BASE_CHARGES);
+
+    for (let i = 0; i < TURN_CONFIG.BASE_CHARGES; i++) {
+      expect(state.hasCharges()).toBe(true);
+      expect(state.spendCharge()).toBe(true);
+    }
+    expect(state.hasCharges()).toBe(false);
+    expect(state.spendCharge()).toBe(false);
+    expect(state.getChargesRemaining()).toBe(0);
+
+    state.refillCharges();
+    expect(state.getChargesRemaining()).toBe(TURN_CONFIG.BASE_CHARGES);
+  });
+
+  it('aumentar a carga máxima concede a carga extra na hora e respeita o teto', () => {
+    const state = new GameState();
+    state.spendCharge();
+
+    state.increaseMaxCharges(1);
+    expect(state.getSnapshot().maxCharges).toBe(TURN_CONFIG.BASE_CHARGES + 1);
+    expect(state.getChargesRemaining()).toBe(TURN_CONFIG.BASE_CHARGES);
+
+    state.increaseMaxCharges(10);
+    expect(state.getSnapshot().maxCharges).toBe(TURN_CONFIG.MAX_CHARGES);
+  });
+
+  it('o snapshot reflete selos, tempo, gesto, fase e localização', () => {
+    const state = new GameState();
+    const sequence: Array<'fire' | 'ice'> = ['fire', 'ice'];
+
+    state.setActiveGesture('three_fingers');
+    state.setTurnPhase('reward');
+    state.setLocation(2, 3);
+    state.setUnlockedSeals(new Set(['fire', 'ice']));
+    state.setSealState(sequence, {
+      elapsedMs: 700,
+      tierId: 'blitz',
+      label: 'RELÂMPAGO',
+      multiplier: 2,
+    });
+    state.setLastCast({ name: 'Choque Térmico', tierLabel: 'VELOZ', discovered: true, fizzled: false });
+
+    // O snapshot não deve ser afetado por mutações posteriores do array original
+    sequence.push('fire');
+
+    const snap = state.getSnapshot();
+    expect(snap.activeGesture).toBe('three_fingers');
+    expect(snap.turnPhase).toBe('reward');
+    expect(snap.floor).toBe(2);
+    expect(snap.roomNumber).toBe(3);
+    expect(snap.unlockedSeals).toEqual(['fire', 'ice']);
+    expect(snap.sealSequence).toEqual(['fire', 'ice']);
+    expect(snap.tempo).toMatchObject({ tierId: 'blitz', multiplier: 2 });
+    expect(snap.lastCast).toMatchObject({ name: 'Choque Térmico', discovered: true });
+  });
+
+  it('reset() restaura o estado inicial da partida', () => {
+    const state = new GameState();
+    state.applyPlayerDamage(30);
+    state.addScore(300, 2);
+    state.increaseMaxHp(20);
+    state.increaseMaxCharges(2);
+    state.setLocation(3, 2);
+    state.setUnlockedSeals(['fire', 'ice', 'lightning']);
+    state.setTurnPhase('enemy_turn');
 
     state.reset();
-    expect(state.getSnapshot().hp).toBe(PLAYER_CONFIG.MAX_HP);
-    expect(state.getSnapshot().score).toBe(0);
-    expect(state.getSnapshot().isGameOver).toBe(false);
+    const snap = state.getSnapshot();
+    expect(snap.hp).toBe(PLAYER_CONFIG.MAX_HP);
+    expect(snap.maxHp).toBe(PLAYER_CONFIG.MAX_HP);
+    expect(snap.score).toBe(0);
+    expect(snap.enemiesDefeated).toBe(0);
+    expect(snap.floor).toBe(1);
+    expect(snap.roomNumber).toBe(1);
+    expect(snap.maxCharges).toBe(TURN_CONFIG.BASE_CHARGES);
+    expect(snap.chargesRemaining).toBe(TURN_CONFIG.BASE_CHARGES);
+    expect(snap.unlockedSeals).toEqual(['fire']);
+    expect(snap.turnPhase).toBe('player_turn');
+    expect(snap.isGameOver).toBe(false);
   });
 });

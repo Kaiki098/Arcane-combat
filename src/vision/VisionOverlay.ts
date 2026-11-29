@@ -1,4 +1,4 @@
-import { GESTURE_DISPLAY_NAMES } from '../config/spells';
+import { GESTURE_DISPLAY_NAMES } from '../config/seals';
 import type { NormalizedLandmark, VisionSnapshot } from '../types/vision';
 
 const HAND_CONNECTIONS: ReadonlyArray<[number, number]> = [

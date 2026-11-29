@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../../config/constants';
 import type { EventBus } from '../../systems/EventBus';
+import type { GrimoireStore } from '../../systems/GrimoireStore';
 import type { CameraStatusEvent } from '../../types/vision';
 
 export class MenuScene extends Phaser.Scene {
@@ -42,15 +43,15 @@ export class MenuScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    // Painel de grimório com os 3 gestos
-    const grimoire = this.add.graphics();
-    grimoire.fillStyle(0x140e24, 0.88);
-    grimoire.fillRoundedRect(cx - 350, 235, 700, 175, 12);
-    grimoire.lineStyle(2, 0xc9a24b, 0.8);
-    grimoire.strokeRoundedRect(cx - 350, 235, 700, 175, 12);
+    // Painel "Como jogar" (sem revelar receitas: elas são descobertas jogando)
+    const guide = this.add.graphics();
+    guide.fillStyle(0x140e24, 0.88);
+    guide.fillRoundedRect(cx - 380, 235, 760, 175, 12);
+    guide.lineStyle(2, 0xc9a24b, 0.8);
+    guide.strokeRoundedRect(cx - 380, 235, 760, 175, 12);
 
     this.add
-      .text(cx, 260, 'GRIMÓRIO TURBOTURN (ALTERNE GESTOS PARA COMBOS EM 1ª PESSOA)', {
+      .text(cx, 260, 'COMO CONJURAR — COMBINE SELOS PARA CRIAR MAGIAS', {
         fontFamily: '"Cinzel", Georgia, serif',
         fontSize: '15px',
         color: '#c9a24b',
@@ -59,25 +60,25 @@ export class MenuScene extends Phaser.Scene {
 
     const cards = [
       {
-        x: cx - 220,
-        title: 'FOGO',
-        gesture: 'Mão Aberta',
-        info: 'Forte vs Gelo • Gelo→Fogo Crítico',
+        x: cx - 250,
+        title: '☝️ SELOS',
+        gesture: 'Cada gesto é um elemento',
+        info: 'O Fogo já é seu; aprenda mais ao progredir',
         color: '#ff6b2b',
       },
       {
         x: cx,
-        title: 'GELO',
-        gesture: 'Punho Fechado',
-        info: 'Forte vs Fogo • Reduz Ataque',
-        color: '#48d1ff',
+        title: '🖐️ LANÇAR',
+        gesture: 'Mão aberta libera a magia',
+        info: 'Quanto mais rápido, maior o dano',
+        color: '#ffd54f',
       },
       {
-        x: cx + 220,
-        title: 'RAIO',
-        gesture: 'Dois Dedos',
-        info: 'Atordoa • Gelo→Raio em Área',
-        color: '#ffd54f',
+        x: cx + 250,
+        title: '✊ REINICIAR',
+        gesture: 'Punho recomeça a criação',
+        info: 'A combinação define a magia: descubra!',
+        color: '#48d1ff',
       },
     ];
 
@@ -105,6 +106,22 @@ export class MenuScene extends Phaser.Scene {
           fontSize: '15px',
           color: '#b7a98a',
         })
+        .setOrigin(0.5);
+    }
+
+    const grimoire = this.registry.get('grimoire') as GrimoireStore | undefined;
+    if (grimoire) {
+      this.add
+        .text(
+          cx,
+          432,
+          `Receitas descobertas: ${grimoire.getDiscoveredCount()} / ${grimoire.getTotalCount()}   •   Grimório: tecla G`,
+          {
+            fontFamily: '"Crimson Pro", Georgia, serif',
+            fontSize: '17px',
+            color: '#c9a24b',
+          },
+        )
         .setOrigin(0.5);
     }
 

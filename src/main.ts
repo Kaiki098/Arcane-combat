@@ -2,6 +2,10 @@ import './styles/main.css';
 import { createPhaserGame } from './game/PhaserGame';
 import { EventBus } from './systems/EventBus';
 import { GameState } from './systems/GameState';
+import { GrimoireStore } from './systems/GrimoireStore';
+import { ProgressionSystem } from './systems/ProgressionSystem';
+import { BrowserStorage } from './ui/BrowserStorage';
+import { GrimoirePanel } from './ui/GrimoirePanel';
 import { HudManager } from './ui/HudManager';
 import { WebcamPanel } from './ui/WebcamPanel';
 import { CameraManager } from './vision/CameraManager';
@@ -14,6 +18,8 @@ import { VisionService } from './vision/VisionService';
 function bootstrap(): void {
   const eventBus = new EventBus();
   const gameState = new GameState();
+  const grimoire = new GrimoireStore(new BrowserStorage());
+  const progression = new ProgressionSystem();
 
   const overlayCanvas = document.getElementById('webcam-overlay-canvas') as HTMLCanvasElement;
   const hudRoot = document.getElementById('hud-root') as HTMLElement;
@@ -30,11 +36,14 @@ function bootstrap(): void {
 
   const hudManager = new HudManager(hudRoot, eventBus);
   const webcamPanel = new WebcamPanel(visionService, eventBus);
+  const grimoirePanel = new GrimoirePanel(grimoire, eventBus);
 
   const phaserGame = createPhaserGame({
     parent: gameContainer,
     eventBus,
     gameState,
+    grimoire,
+    progression,
     requestCameraStart: () => visionService.start(),
   });
 
@@ -42,6 +51,7 @@ function bootstrap(): void {
     visionService.dispose();
     hudManager.dispose();
     webcamPanel.dispose();
+    grimoirePanel.dispose();
     phaserGame.destroy(true);
     eventBus.clear();
   });

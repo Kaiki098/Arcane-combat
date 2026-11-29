@@ -113,7 +113,6 @@ export class VisionService {
       handDetected: false,
       rawGesture: 'none',
       stableGesture: 'none',
-      aimNormalized: null,
       motionEnergy: 0,
       stabilityProgress: 0,
       claheEnabled: this.claheEnabled,

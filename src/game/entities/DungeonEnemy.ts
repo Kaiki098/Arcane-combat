@@ -146,6 +146,11 @@ export class DungeonEnemy extends Phaser.GameObjects.Container {
     return this.attackDamage;
   }
 
+  /** O inimigo está sob efeito de slow (congelado)? */
+  public isSlowed(): boolean {
+    return this.statusType === 'slow';
+  }
+
   public clearTurnStatus(): void {
     this.statusType = null;
     this.sprite.setTintMode(Phaser.TintModes.MULTIPLY);

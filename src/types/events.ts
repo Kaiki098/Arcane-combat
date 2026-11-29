@@ -8,6 +8,7 @@ export interface AppEventMap {
   'game:over': GameStateSnapshot;
   'game:start': undefined;
   'game:restart': undefined;
+  'grimoire:changed': undefined;
 }
 
 export type AppEventName = keyof AppEventMap;

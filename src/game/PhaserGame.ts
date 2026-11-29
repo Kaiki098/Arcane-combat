@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/constants';
 import type { EventBus } from '../systems/EventBus';
 import type { GameState } from '../systems/GameState';
+import type { GrimoireStore } from '../systems/GrimoireStore';
+import type { ProgressionSystem } from '../systems/ProgressionSystem';
 import { BootScene } from './scenes/BootScene';
 import { DungeonScene } from './scenes/DungeonScene';
 import { GameOverScene } from './scenes/GameOverScene';
@@ -11,6 +13,8 @@ export interface PhaserGameOptions {
   parent: HTMLElement | string;
   eventBus: EventBus;
   gameState: GameState;
+  grimoire: GrimoireStore;
+  progression: ProgressionSystem;
   requestCameraStart: () => Promise<void>;
 }
 
@@ -25,18 +29,13 @@ export function createPhaserGame(options: PhaserGameOptions): Phaser.Game {
       mode: Phaser.Scale.FIT,
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
-    physics: {
-      default: 'arcade',
-      arcade: {
-        gravity: { x: 0, y: 0 },
-        debug: false,
-      },
-    },
     scene: [BootScene, MenuScene, DungeonScene, GameOverScene],
   });
 
   game.registry.set('eventBus', options.eventBus);
   game.registry.set('gameState', options.gameState);
+  game.registry.set('grimoire', options.grimoire);
+  game.registry.set('progression', options.progression);
   game.registry.set('requestCameraStart', options.requestCameraStart);
 
   return game;
