@@ -1,0 +1,367 @@
+:root {
+  --bg-obsidian: #0b0914;
+  --bg-panel: rgba(18, 13, 30, 0.9);
+  --border-gold: #c9a24b;
+  --border-gold-dim: rgba(201, 162, 75, 0.4);
+  --text-parchment: #f3ead3;
+  --text-muted: #b7a98a;
+  --fire-color: #ff6b2b;
+  --ice-color: #48d1ff;
+  --lightning-color: #ffd54f;
+  --danger-color: #e04f5f;
+  --success-color: #5cd68d;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(circle at center, #1b142d 0%, var(--bg-obsidian) 75%);
+  color: var(--text-parchment);
+  font-family: 'Crimson Pro', Georgia, serif;
+  user-select: none;
+}
+
+#game-container {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#game-container canvas {
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.85), 0 0 2px var(--border-gold);
+  border: 1px solid var(--border-gold-dim);
+}
+
+/* HUD Medieval */
+.hud-root {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.hud-root.hidden {
+  display: none;
+}
+
+.hud-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  padding-right: 300px;
+}
+
+.hud-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-gold);
+  border-radius: 8px;
+  padding: 10px 14px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55), inset 0 0 12px rgba(201, 162, 75, 0.12);
+  backdrop-filter: blur(6px);
+}
+
+.hud-title {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--border-gold);
+  margin-bottom: 4px;
+}
+
+.hp-bar-wrap {
+  width: 210px;
+  height: 16px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-gold-dim);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+.hp-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #a61c34, #ef5350);
+  transition: width 0.2s ease;
+}
+
+.hp-text {
+  margin-top: 4px;
+  font-size: 0.9rem;
+  color: var(--text-parchment);
+}
+
+.hud-stats {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+}
+
+.stat-value {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--text-parchment);
+}
+
+.hud-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.spell-bar {
+  display: flex;
+  gap: 10px;
+}
+
+.spell-slot {
+  min-width: 112px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-gold-dim);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  opacity: 0.65;
+}
+
+.spell-slot.active {
+  opacity: 1;
+  transform: translateY(-4px);
+  border-color: var(--border-gold);
+}
+
+.spell-slot.spell-fire.active {
+  box-shadow: 0 0 18px rgba(255, 107, 43, 0.55);
+  border-color: var(--fire-color);
+}
+
+.spell-slot.spell-ice.active {
+  box-shadow: 0 0 18px rgba(72, 209, 255, 0.55);
+  border-color: var(--ice-color);
+}
+
+.spell-slot.spell-lightning.active {
+  box-shadow: 0 0 18px rgba(255, 213, 79, 0.55);
+  border-color: var(--lightning-color);
+}
+
+.spell-name {
+  font-family: 'Cinzel', Georgia, serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.spell-gesture {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.hand-alert {
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: rgba(166, 28, 52, 0.85);
+  border: 1px solid #ff8a98;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.82rem;
+  letter-spacing: 0.05em;
+  display: none;
+}
+
+.hand-alert.visible {
+  display: block;
+}
+
+/* Painel Flutuante da Webcam */
+.webcam-panel {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  width: 280px;
+  background: var(--bg-panel);
+  border: 1.5px solid var(--border-gold);
+  border-radius: 10px;
+  padding: 10px;
+  z-index: 20;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.7), inset 0 0 14px rgba(201, 162, 75, 0.14);
+  backdrop-filter: blur(8px);
+}
+
+.webcam-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.webcam-title {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.84rem;
+  letter-spacing: 0.08em;
+  color: var(--border-gold);
+  font-weight: 700;
+}
+
+.status-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.status-idle,
+.status-stopped {
+  background: rgba(183, 169, 138, 0.2);
+  color: var(--text-muted);
+}
+
+.status-requesting {
+  background: rgba(255, 213, 79, 0.2);
+  color: var(--lightning-color);
+}
+
+.status-active {
+  background: rgba(92, 214, 141, 0.2);
+  color: var(--success-color);
+}
+
+.status-denied,
+.status-error {
+  background: rgba(224, 79, 95, 0.25);
+  color: #ff8e9b;
+}
+
+.webcam-canvas-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: #07050d;
+  border: 1px solid var(--border-gold-dim);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+#webcam-overlay-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.webcam-placeholder {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px;
+  font-size: 0.88rem;
+  color: var(--text-muted);
+  background: rgba(11, 9, 20, 0.85);
+}
+
+.webcam-placeholder.hidden {
+  display: none;
+}
+
+.webcam-telemetry {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+}
+
+.telemetry-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.telemetry-label {
+  color: var(--text-muted);
+}
+
+.telemetry-value {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.82rem;
+  color: var(--text-parchment);
+}
+
+.meter-track {
+  flex: 1;
+  height: 7px;
+  background: rgba(255, 255, 255, 0.09);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.meter-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #48d1ff, #c9a24b, #ff6b2b);
+  transition: width 0.08s linear;
+}
+
+.webcam-controls {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+}
+
+.arcane-btn {
+  flex: 1;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-gold);
+  background: rgba(201, 162, 75, 0.14);
+  color: var(--text-parchment);
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.arcane-btn:hover {
+  background: rgba(201, 162, 75, 0.28);
+}
+
+.arcane-btn:active {
+  transform: scale(0.97);
+}
+
+.arcane-btn.active {
+  background: rgba(92, 214, 141, 0.22);
+  border-color: var(--success-color);
+}
+
+.arcane-btn-danger {
+  border-color: rgba(224, 79, 95, 0.7);
+  background: rgba(224, 79, 95, 0.16);
+}
+
+.arcane-btn-danger:hover {
+  background: rgba(224, 79, 95, 0.3);
+}

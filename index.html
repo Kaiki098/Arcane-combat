@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Arcane Combat — Magia por Visão Computacional</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Crimson+Pro:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <div id="game-container"></div>
+      <div id="hud-root" class="hud-root hidden"></div>
+      <aside id="webcam-panel" class="webcam-panel">
+        <div class="webcam-header">
+          <span class="webcam-title">Visão Arcana</span>
+          <span id="webcam-status-badge" class="status-badge status-idle">Inativa</span>
+        </div>
+        <div class="webcam-canvas-wrap">
+          <canvas id="webcam-overlay-canvas" width="320" height="240"></canvas>
+          <div id="webcam-placeholder" class="webcam-placeholder">
+            Câmera aguardando autorização
+          </div>
+        </div>
+        <div class="webcam-telemetry">
+          <div class="telemetry-row">
+            <span class="telemetry-label">Gesto:</span>
+            <strong id="webcam-gesture-label" class="telemetry-value">Nenhum</strong>
+          </div>
+          <div class="telemetry-row">
+            <span class="telemetry-label">Fluxo (OpenCV):</span>
+            <div class="meter-track">
+              <div id="webcam-motion-bar" class="meter-fill"></div>
+            </div>
+          </div>
+        </div>
+        <div class="webcam-controls">
+          <button id="btn-toggle-clahe" type="button" class="arcane-btn arcane-btn-sm active">
+            CLAHE: ON
+          </button>
+          <button id="btn-toggle-camera" type="button" class="arcane-btn arcane-btn-sm arcane-btn-danger">
+            Ativar Câmera
+          </button>
+        </div>
+      </aside>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

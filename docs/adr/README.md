@@ -1,0 +1,23 @@
+# Architecture Decision Records (ADRs)
+
+Este diretório armazena todas as decisões arquiteturais relevantes do projeto **Arcane Combat**.
+
+## Índice de ADRs
+
+| ID | Título | Status |
+| :--- | :--- | :--- |
+| [0001](./0001-stack-e-processamento-client-side.md) | Stack principal e processamento 100% client-side | Aceito |
+| [0002](./0002-uso-real-opencv-clahe-e-motion.md) | Papel funcional do OpenCV.js (CLAHE e detecção de movimento) | Aceito |
+| [0003](./0003-mecanica-de-mira-e-disparo.md) | Mecânica de mira livre pela mão e disparo com cooldown | Aceito |
+| [0004](./0004-arquitetura-desacoplada-e-loop-visao.md) | Arquitetura desacoplada, EventBus e separação de FPS | Aceito |
+| [0005](./0005-estrategia-de-testes-automatizados.md) | Estratégia de testes automatizados com Vitest e Ports/Adapters | Aceito |
+| [0006](./0006-migracao-phaser-4-e-pnpm.md) | Migração para Phaser 4 e gerenciador de pacotes pnpm | Aceito |
+
+---
+
+## Como criar um novo ADR
+
+Sempre que uma decisão arquitetural importante for tomada ou alterada:
+1. Crie um arquivo `docs/adr/NNNN-titulo-curto.md` seguindo a numeração sequencial.
+2. Use a estrutura: **Status**, **Contexto**, **Decisão** e **Consequências**.
+3. Adicione uma linha na tabela acima.
