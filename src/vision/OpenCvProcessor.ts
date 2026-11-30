@@ -1,3 +1,4 @@
+import opencvUrl from '@techstark/opencv-js/dist/opencv.js?url';
 import type { OpenCvProcessResult } from '../types/vision';
 import type { IImageProcessor } from '../types/visionPorts';
 
@@ -51,6 +52,8 @@ interface CvModule {
  * vazamentos de memória no heap WebAssembly.
  */
 export class OpenCvProcessor implements IImageProcessor {
+  private static cvLoadPromise: Promise<CvModule> | null = null;
+
   private cv: CvModule | null = null;
   private width = 0;
   private height = 0;
@@ -98,24 +101,51 @@ export class OpenCvProcessor implements IImageProcessor {
     this.initialized = true;
   }
 
-  private async loadOpenCv(): Promise<CvModule> {
-    const imported = (await import('@techstark/opencv-js')) as unknown as {
-      default?: CvModule | Promise<CvModule>;
-    } & Partial<CvModule>;
-
-    const candidate = imported.default ?? imported;
-    const resolved =
-      candidate instanceof Promise ? await candidate : (candidate as CvModule);
-
-    if (typeof resolved.Mat === 'function') {
-      return resolved;
+  private loadOpenCv(): Promise<CvModule> {
+    if (OpenCvProcessor.cvLoadPromise) {
+      return OpenCvProcessor.cvLoadPromise;
     }
 
-    return new Promise<CvModule>((resolve) => {
-      resolved.onRuntimeInitialized = () => {
-        resolve(resolved);
+    OpenCvProcessor.cvLoadPromise = (async () => {
+      const globalScope = globalThis as unknown as {
+        cv?: CvModule | Promise<CvModule>;
       };
+
+      if (!globalScope.cv) {
+        await new Promise<void>((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = opencvUrl;
+          script.async = true;
+          script.onload = () => resolve();
+          script.onerror = () =>
+            reject(new Error('Falha ao carregar o OpenCV.js.'));
+          document.head.appendChild(script);
+        });
+      }
+
+      const candidate = globalScope.cv;
+      if (!candidate) {
+        throw new Error('OpenCV.js carregado, mas globalThis.cv não foi inicializado.');
+      }
+
+      const resolved =
+        candidate instanceof Promise ? await candidate : candidate;
+
+      if (typeof resolved.Mat === 'function') {
+        return resolved;
+      }
+
+      return new Promise<CvModule>((resolve) => {
+        resolved.onRuntimeInitialized = () => {
+          resolve(resolved);
+        };
+      });
+    })().catch((err) => {
+      OpenCvProcessor.cvLoadPromise = null;
+      throw err;
     });
+
+    return OpenCvProcessor.cvLoadPromise;
   }
 
   public processFrame(input: ImageData, useClahe: boolean): OpenCvProcessResult {
