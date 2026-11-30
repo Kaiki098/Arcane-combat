@@ -66,7 +66,7 @@ export class VisionOverlay {
 
     // Conexões entre os pontos da mão (espelhadas em X)
     ctx.save();
-    ctx.strokeStyle = 'rgba(201, 162, 75, 0.9)';
+    ctx.strokeStyle = 'rgba(248, 205, 114, 0.9)';
     ctx.lineWidth = 2;
 
     for (const [startIdx, endIdx] of HAND_CONNECTIONS) {
@@ -88,10 +88,10 @@ export class VisionOverlay {
       const isAimAnchor = i === 9;
 
       ctx.beginPath();
-      ctx.arc(px, py, isAimAnchor ? 5.5 : 3.2, 0, Math.PI * 2);
-      ctx.fillStyle = isAimAnchor ? '#ff6b2b' : '#48d1ff';
+      ctx.arc(px, py, isAimAnchor ? 5 : 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = isAimAnchor ? '#FF9466' : '#88DCF2';
       ctx.fill();
-      ctx.strokeStyle = '#0b0914';
+      ctx.strokeStyle = '#100D1C';
       ctx.lineWidth = 1;
       ctx.stroke();
     }
@@ -105,15 +105,15 @@ export class VisionOverlay {
       : 'Sem mão detectada';
 
     ctx.save();
-    ctx.fillStyle = 'rgba(11, 9, 20, 0.72)';
+    ctx.fillStyle = 'rgba(16, 13, 28, 0.85)';
     ctx.fillRect(6, this.height - 30, this.width - 12, 24);
 
     // Barra de progresso da estabilização temporal
     if (snapshot.handDetected && snapshot.stabilityProgress > 0) {
       ctx.fillStyle =
         snapshot.stabilityProgress >= 1
-          ? 'rgba(92, 214, 141, 0.5)'
-          : 'rgba(255, 213, 79, 0.45)';
+          ? 'rgba(134, 224, 172, 0.7)'
+          : 'rgba(248, 205, 114, 0.65)';
       ctx.fillRect(
         6,
         this.height - 9,
@@ -122,8 +122,8 @@ export class VisionOverlay {
       );
     }
 
-    ctx.font = '600 12px "Cinzel", Georgia, serif';
-    ctx.fillStyle = snapshot.handDetected ? '#f3ead3' : '#ff8e9b';
+    ctx.font = '700 12px "Pixelify Sans", monospace';
+    ctx.fillStyle = snapshot.handDetected ? '#FFF1D0' : '#ff8e9b';
     ctx.fillText(label, 12, this.height - 14);
     ctx.restore();
   }

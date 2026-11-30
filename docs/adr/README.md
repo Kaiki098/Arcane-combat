@@ -14,6 +14,7 @@ Este diretório armazena todas as decisões arquiteturais relevantes do projeto 
 | [0006](./0006-migracao-phaser-4-e-pnpm.md) | Migração para Phaser 4 e gerenciador de pacotes pnpm | Aceito |
 | [0007](./0007-primeira-pessoa-turboturn-e-combos.md) | Combate em primeira pessoa (Blobber 2.5D) e sistema Turboturn | Parcialmente substituído pelo 0008 |
 | [0008](./0008-jutsus-por-selos-descoberta-e-progressao.md) | Magias por selos, descoberta de receitas e progressão | Aceito |
+| [0009](./0009-perfil-persistente-e-ui-santuario.md) | Perfil persistente e interface fullscreen do Santuário e Evoluções | Aceito |
 
 ---
 

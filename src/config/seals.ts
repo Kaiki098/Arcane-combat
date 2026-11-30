@@ -17,8 +17,8 @@ export const SEAL_DEFINITIONS: Record<SpellElement, SealDefinition> = {
     gesture: 'one_finger',
     gestureLabel: '1 dedo (indicador)',
     glyph: '☝️',
-    colorHex: 0xff6b2b,
-    cssColor: '#ff6b2b',
+    colorHex: 0xff9466,
+    cssColor: '#FF9466',
   },
   ice: {
     element: 'ice',
@@ -26,8 +26,8 @@ export const SEAL_DEFINITIONS: Record<SpellElement, SealDefinition> = {
     gesture: 'three_fingers',
     gestureLabel: '3 dedos (indicador, médio e anelar)',
     glyph: '3️⃣',
-    colorHex: 0x48d1ff,
-    cssColor: '#48d1ff',
+    colorHex: 0x88dcf2,
+    cssColor: '#88DCF2',
   },
   lightning: {
     element: 'lightning',
@@ -35,8 +35,8 @@ export const SEAL_DEFINITIONS: Record<SpellElement, SealDefinition> = {
     gesture: 'shaka',
     gestureLabel: 'Shaka (polegar e mindinho)',
     glyph: '🤙',
-    colorHex: 0xffd54f,
-    cssColor: '#ffd54f',
+    colorHex: 0xc3a0ff,
+    cssColor: '#C3A0FF',
   },
 };
 

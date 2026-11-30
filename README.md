@@ -75,3 +75,14 @@ Toda a documentação técnica, decisões arquiteturais (ADRs) e roadmap estão 
 - [Arquitetura do Sistema](./docs/ARCHITECTURE.md)
 - [Architecture Decision Records (ADRs)](./docs/adr/README.md)
 - [Roadmap (Fase 2+)](./docs/ROADMAP.md)
+
+---
+
+## Deploy (GitHub Pages)
+
+O repositório conta com pipeline de CI/CD em `.github/workflows/deploy.yml` que executa os testes (`pnpm test`), gera o build com o `base` configurado dinamicamente (`VITE_BASE_PATH`) e publica `dist/` no GitHub Pages a cada push nas branches `main` ou `master` (ou via execução manual `workflow_dispatch`).
+
+Para ativar no repositório do GitHub:
+1. Acesse **Settings → Pages**.
+2. Em **Build and deployment → Source**, selecione **GitHub Actions**.
+

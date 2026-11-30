@@ -15,8 +15,8 @@ Webcam (MediaStream)
         └─> EventBus / VisionSnapshot
               └─> DungeonScene (Phaser 4, 1ª Pessoa 2.5D)
                     ├─> SealSystem / TempoSystem / RecipeBook / CombatSystem
-                    ├─> DungeonSystem / ProgressionSystem / GrimoireStore / GameState
-                    └─> HUD (Selos & Tempo), GrimoirePanel & WebcamPanel
+                    ├─> DungeonSystem / ProgressionSystem / GrimoireStore / ProfileStore / GameState
+                    └─> HUD (Selos & Tempo), SanctuaryNav, CalibrationScreen, GrimoirePanel, ProgressionScreen, EvolutionOverlay & WebcamPanel
 ```
 
 ## 2. Estrutura de Diretórios Implementada
@@ -27,28 +27,29 @@ scripts/
 
 src/
 ├── config/          # constants.ts, elements.ts, seals.ts, recipes.ts e tempo.ts
-├── styles/          # main.css (estética medieval para HUD, selos, grimório e painel da webcam)
+├── styles/          # main.css (design system Pixel-Art Dark Arcane para todas as telas)
 ├── types/           # vision.ts, visionPorts.ts, storage.ts, game.ts e events.ts
 ├── vision/          # CameraManager, OpenCvProcessor, HandTracker, GestureRecognizer, VisionOverlay e VisionService
-├── systems/         # Regras puras (EventBus, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProgressionSystem, CombatSystem, DungeonSystem, GameState)
-├── game/            # PhaserGame + RewardOverlay + scenes (Boot, Menu, DungeonScene, GameOver) + entities (DungeonEnemy)
-├── ui/              # HudManager, GrimoirePanel, BrowserStorage e WebcamPanel
-└── main.ts          # Composition Root: instancia dependências e conecta Visão, Jogo, Grimório e UI
+├── systems/         # Regras puras (EventBus, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, CombatSystem, DungeonSystem, GameState)
+├── game/            # PhaserGame + scenes (Boot, Menu, DungeonScene, GameOver) + entities (DungeonEnemy)
+├── ui/              # StartScreen, SanctuaryNav, CalibrationScreen, GrimoirePanel, ProgressionScreen, EvolutionOverlay, HudManager, PauseMenuPanel, BrowserStorage, WebcamPanel e pixelIcons
+└── main.ts          # Composition Root: instancia dependências e conecta Visão, Jogo, Perfil, Grimório e UI
 
 tests/
 ├── vision/          # GestureRecognizer.test.ts e VisionService.test.ts
-└── systems/         # EventBus, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProgressionSystem, CombatSystem, DungeonSystem e GameState
+└── systems/         # EventBus, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, CombatSystem, DungeonSystem e GameState
 ```
 
 ## 3. Contratos Principais
 
 - **Comunicação Visão ↔ Jogo:** O módulo `src/vision/` publica `VisionSnapshot` e eventos via `EventBus` (`src/systems/EventBus.ts`). O jogo consome `stableGesture`, `handDetected` e `motionEnergy` sem depender de mira manual.
-- **Inversão de Dependência:** Interfaces em `src/types/visionPorts.ts` e `src/types/storage.ts` (`IKeyValueStorage`) permitem testar `VisionService` e `GrimoireStore` de forma determinística sem webcam ou `localStorage`.
+- **Comunicação Jogo ↔ UI de Evolução:** Ao concluir uma sala, `DungeonScene` emite `'reward:offer'` no `EventBus` e aguarda `'reward:chosen'` emitido por `EvolutionOverlay` (mouse, teclado ou gestos).
+- **Inversão de Dependência:** Interfaces em `src/types/visionPorts.ts` e `src/types/storage.ts` (`IKeyValueStorage`) permitem testar `VisionService`, `GrimoireStore` e `ProfileStore` de forma determinística sem webcam ou `localStorage`.
 
 ## 4. Estratégia de Testes
 
 Utilizamos **Vitest** com separação estrita entre:
-1. **Lógica pura:** `GestureRecognizer`, `SealSystem`, `TempoSystem`, `RecipeBook`, `GrimoireStore`, `ProgressionSystem`, `CombatSystem`, `DungeonSystem`, `GameState` e `EventBus`.
+1. **Lógica pura:** `GestureRecognizer`, `SealSystem`, `TempoSystem`, `RecipeBook`, `GrimoireStore`, `ProfileStore`, `ProgressionSystem`, `CombatSystem`, `DungeonSystem`, `GameState` e `EventBus`.
 2. **Orquestração:** `VisionService` testado com fakes para câmera, OpenCV e MediaPipe.
 
 Consulte os detalhes das decisões em [docs/adr/README.md](./adr/README.md).

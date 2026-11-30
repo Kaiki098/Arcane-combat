@@ -6,6 +6,7 @@ import { DungeonSystem } from '../../systems/DungeonSystem';
 import type { EventBus } from '../../systems/EventBus';
 import type { GameState } from '../../systems/GameState';
 import type { GrimoireStore } from '../../systems/GrimoireStore';
+import type { ProfileStore } from '../../systems/ProfileStore';
 import type { ProgressionSystem, RewardCard } from '../../systems/ProgressionSystem';
 import { findRecipe } from '../../systems/RecipeBook';
 import { SealSystem } from '../../systems/SealSystem';
@@ -15,7 +16,6 @@ import type { TempoResult } from '../../systems/TempoSystem';
 import type { SpellElement, SpellRecipe, TempoInfo, TurnPhase } from '../../types/game';
 import type { RecognizedGesture, VisionSnapshot } from '../../types/vision';
 import { DungeonEnemy } from '../entities/DungeonEnemy';
-import { RewardOverlay } from '../RewardOverlay';
 
 const STATE_EMIT_INTERVAL_MS = 100;
 
@@ -23,6 +23,7 @@ export class DungeonScene extends Phaser.Scene {
   private eventBus!: EventBus;
   private gameState!: GameState;
   private grimoire!: GrimoireStore;
+  private profile!: ProfileStore;
   private progression!: ProgressionSystem;
   private readonly combatSystem = new CombatSystem();
   private readonly sealSystem = new SealSystem();
@@ -35,7 +36,6 @@ export class DungeonScene extends Phaser.Scene {
   private damageFlash!: Phaser.GameObjects.Rectangle;
   private roomBannerText!: Phaser.GameObjects.Text;
   private onboardingText: Phaser.GameObjects.Text | null = null;
-  private rewardOverlay: RewardOverlay | null = null;
 
   private enemies: DungeonEnemy[] = [];
   private latestVision: VisionSnapshot | null = null;
@@ -53,6 +53,7 @@ export class DungeonScene extends Phaser.Scene {
     this.eventBus = this.registry.get('eventBus') as EventBus;
     this.gameState = this.registry.get('gameState') as GameState;
     this.grimoire = this.registry.get('grimoire') as GrimoireStore;
+    this.profile = this.registry.get('profile') as ProfileStore;
     this.progression = this.registry.get('progression') as ProgressionSystem;
 
     this.gameState.reset();
@@ -60,11 +61,12 @@ export class DungeonScene extends Phaser.Scene {
     this.sealSystem.reset();
     this.dungeonSystem.reset();
     this.gameState.setUnlockedSeals(this.progression.getUnlockedSeals());
+    this.profile.recordRunStart();
+    this.eventBus.emit('profile:changed', undefined);
 
     this.enemies = [];
     this.latestVision = null;
     this.enemyTurnInProgress = false;
-    this.rewardOverlay = null;
     this.lastSealStateKey = '';
     this.lastStateEmitMs = -Infinity;
 
@@ -77,7 +79,7 @@ export class DungeonScene extends Phaser.Scene {
 
     this.roomBannerText = this.add
       .text(GAME_WIDTH / 2, 92, '', {
-        fontFamily: '"Cinzel", Georgia, serif',
+        fontFamily: '"Pixelify Sans", monospace',
         fontSize: '26px',
         fontStyle: 'bold',
         color: '#ffd54f',
@@ -95,7 +97,7 @@ export class DungeonScene extends Phaser.Scene {
         GAME_HEIGHT - 196,
         '☝️ faz o selo de Fogo  •  🖐️ mão aberta lança  •  ✊ punho reinicia',
         {
-          fontFamily: '"Crimson Pro", Georgia, serif',
+          fontFamily: '"VT323", monospace',
           fontSize: '22px',
           fontStyle: 'bold',
           color: '#f3ead3',
@@ -110,11 +112,26 @@ export class DungeonScene extends Phaser.Scene {
       this.latestVision = snapshot;
     });
 
+    const unsubReward = this.eventBus.on('reward:chosen', (card: RewardCard) => {
+      if (this.gameState.getSnapshot().turnPhase === 'reward') {
+        this.handleRewardChosen(card);
+      }
+    });
+
+    const unsubExit = this.eventBus.on('game:exit', () => {
+      this.scene.start('MenuScene');
+    });
+
+    const unsubRestart = this.eventBus.on('game:restart', () => {
+      this.scene.restart();
+    });
+
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubscribeVision?.();
       this.unsubscribeVision = null;
-      this.rewardOverlay?.destroy();
-      this.rewardOverlay = null;
+      unsubReward();
+      unsubExit();
+      unsubRestart();
     });
 
     this.enterNextRoom();
@@ -135,7 +152,6 @@ export class DungeonScene extends Phaser.Scene {
     }
 
     if (state.turnPhase === 'reward') {
-      this.rewardOverlay?.update(gesture, handDetected);
       if (dirty) this.emitState();
       return;
     }
@@ -256,6 +272,11 @@ export class DungeonScene extends Phaser.Scene {
 
     this.gameState.spendCharge();
     const discovered = this.grimoire.discover(recipe.id);
+    if (elapsedMs <= 2000) {
+      this.profile.recordFastCast();
+      this.eventBus.emit('profile:changed', undefined);
+    }
+
     this.gameState.setLastCast({
       name: recipe.name,
       tierLabel: tempo.label,
@@ -264,7 +285,9 @@ export class DungeonScene extends Phaser.Scene {
     });
 
     if (discovered) {
+      this.profile.recordRecipeDiscovered(this.grimoire.getDiscoveredCount());
       this.eventBus.emit('grimoire:changed', undefined);
+      this.eventBus.emit('profile:changed', undefined);
       this.showRoomBanner(`NOVA MAGIA DESCOBERTA!\n${recipe.name}`);
     } else {
       this.showRoomBanner(`${recipe.name}\n${tempo.label} ×${tempo.multiplier.toFixed(1)}`);
@@ -308,12 +331,17 @@ export class DungeonScene extends Phaser.Scene {
     const targets = recipe.target === 'all' ? living : [living[0]];
     const spellColor = SEAL_DEFINITIONS[recipe.element].colorHex;
     const mastery = this.progression.getMasteryMultiplier(recipe.id);
+    const swiftBonus =
+      tempo.tierId === 'lightning' || tempo.tierId === 'fast'
+        ? this.progression.getSwiftCastBonus()
+        : 0;
+    const effectiveTempoMultiplier = tempo.multiplier + swiftBonus;
 
     for (const target of targets) {
       this.fireFirstPersonBeam(target.x, target.y, spellColor);
 
       const dmg = this.combatSystem.calculateRecipeDamage(recipe, target.element, {
-        tempoMultiplier: tempo.multiplier,
+        tempoMultiplier: effectiveTempoMultiplier,
         masteryMultiplier: mastery,
         targetIsSlowed: target.isSlowed(),
       });
@@ -408,6 +436,10 @@ export class DungeonScene extends Phaser.Scene {
 
   private onRoomCleared(): void {
     this.setPhase('reward');
+    const roomNumber = this.gameState.getSnapshot().roomNumber;
+    this.profile.recordRoomCleared(roomNumber);
+    this.eventBus.emit('profile:changed', undefined);
+
     const offer = this.progression.onRoomCleared(this.grimoire);
     const current = this.latestVision;
     const initialGesture: RecognizedGesture =
@@ -415,17 +447,22 @@ export class DungeonScene extends Phaser.Scene {
 
     this.time.delayedCall(450, () => {
       if (this.gameState.getSnapshot().isGameOver) return;
-      this.rewardOverlay = new RewardOverlay(this, {
+      this.eventBus.emit('reward:offer', {
         mode: offer.mode,
         cards: offer.cards,
+        roomNumber,
         initialGesture,
-        onChoose: (card) => this.handleRewardChosen(card),
       });
     });
   }
 
   private handleRewardChosen(card: RewardCard): void {
     const effect = this.progression.applyReward(card, this.grimoire);
+
+    if (card.kind === 'unlock_seal' && card.element) {
+      this.profile.recordElementUnlocked(card.element);
+      this.eventBus.emit('profile:changed', undefined);
+    }
 
     if (effect.maxHpDelta > 0) this.gameState.increaseMaxHp(effect.maxHpDelta);
     if (effect.healHp > 0) this.gameState.heal(effect.healHp);
@@ -439,8 +476,6 @@ export class DungeonScene extends Phaser.Scene {
     }
 
     this.time.delayedCall(0, () => {
-      this.rewardOverlay?.destroy();
-      this.rewardOverlay = null;
       this.showRoomBanner(effect.message);
       this.emitState();
       this.enterNextRoom();
@@ -481,12 +516,15 @@ export class DungeonScene extends Phaser.Scene {
         return;
       }
 
-      const dmg = attacker.getEffectiveAttackDamage();
-      if (dmg <= 0) {
+      const rawDmg = attacker.getEffectiveAttackDamage();
+      if (rawDmg <= 0) {
         this.showFloatingFeedback(attacker.x, attacker.y - 40, 0, 'ATORDOADO!', 'neutral', false);
         this.time.delayedCall(300, actNext);
         return;
       }
+
+      const reduction = this.progression.getDamageReduction();
+      const dmg = Math.max(1, Math.round(rawDmg * (1 - reduction)));
 
       attacker.playAttackLunge(
         () => {
@@ -530,94 +568,74 @@ export class DungeonScene extends Phaser.Scene {
     g.clear();
 
     const cx = GAME_WIDTH / 2;
-    const cy = GAME_HEIGHT / 2 - 20;
+    const floorY = Math.round(GAME_HEIGHT * 0.68);
 
-    // Fundo abissal
-    g.fillStyle(0x090612, 1);
+    // Fundo escuro da masmorra
+    g.fillStyle(0x141020, 1);
     g.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-    // Retângulo do portal/fundo do corredor em perspectiva
-    const backW = 380 * corridorScale;
-    const backH = 230 * corridorScale;
-    const bx1 = cx - backW / 2;
-    const bx2 = cx + backW / 2;
-    const by1 = cy - backH / 2;
-    const by2 = cy + backH / 2;
-
-    // Teto em perspectiva
-    g.fillStyle(0x130d22, 1);
-    g.fillPoints(
-      [
-        new Phaser.Math.Vector2(0, 0),
-        new Phaser.Math.Vector2(GAME_WIDTH, 0),
-        new Phaser.Math.Vector2(bx2, by1),
-        new Phaser.Math.Vector2(bx1, by1),
-      ],
-      true,
-    );
-
-    // Chão em perspectiva
-    g.fillStyle(0x19122b, 1);
-    g.fillPoints(
-      [
-        new Phaser.Math.Vector2(bx1, by2),
-        new Phaser.Math.Vector2(bx2, by2),
-        new Phaser.Math.Vector2(GAME_WIDTH, GAME_HEIGHT),
-        new Phaser.Math.Vector2(0, GAME_HEIGHT),
-      ],
-      true,
-    );
-
-    // Paredes laterais em perspectiva
-    g.fillStyle(0x1f1736, 1);
-    g.fillPoints(
-      [
-        new Phaser.Math.Vector2(0, 0),
-        new Phaser.Math.Vector2(bx1, by1),
-        new Phaser.Math.Vector2(bx1, by2),
-        new Phaser.Math.Vector2(0, GAME_HEIGHT),
-      ],
-      true,
-    );
-    g.fillPoints(
-      [
-        new Phaser.Math.Vector2(GAME_WIDTH, 0),
-        new Phaser.Math.Vector2(bx2, by1),
-        new Phaser.Math.Vector2(bx2, by2),
-        new Phaser.Math.Vector2(GAME_WIDTH, GAME_HEIGHT),
-      ],
-      true,
-    );
-
-    // Fundo da sala e arco de pedra
-    g.fillStyle(0x110b1f, 1);
-    g.fillRect(bx1, by1, backW, backH);
-
-    // Linhas arquitetônicas douradas/pedra para profundidade 2.5D
-    g.lineStyle(2, 0xc9a24b, 0.28);
-    g.strokeRect(bx1, by1, backW, backH);
-    g.lineBetween(0, 0, bx1, by1);
-    g.lineBetween(GAME_WIDTH, 0, bx2, by1);
-    g.lineBetween(0, GAME_HEIGHT, bx1, by2);
-    g.lineBetween(GAME_WIDTH, GAME_HEIGHT, bx2, by2);
-
-    // Ladrilhos de perspectiva no chão
-    g.lineStyle(1, 0xc9a24b, 0.14);
-    for (let i = 1; i <= 4; i++) {
-      const t = i / 5;
-      const y = by2 + (GAME_HEIGHT - by2) * t;
-      const leftX = bx1 * (1 - t);
-      const rightX = bx2 + (GAME_WIDTH - bx2) * t;
-      g.lineBetween(leftX, y, rightX, y);
+    // Parede de tijolos escuros
+    const brickW = 92;
+    const brickH = 40;
+    for (let row = 0; row * brickH < floorY; row++) {
+      const offset = row % 2 === 1 ? 46 : 0;
+      const color = row % 3 === 0 ? 0x241c38 : 0x1d162e;
+      g.fillStyle(color, 1);
+      for (let x = -46 + offset; x < GAME_WIDTH; x += brickW + 8) {
+        g.fillRect(x, 10 + row * (brickH + 6), brickW, brickH);
+      }
     }
 
-    // Tochas laterais com brilho quente
-    g.fillStyle(0xff6b2b, 0.18);
-    g.fillCircle(bx1 - 70, cy - 10, 58);
-    g.fillCircle(bx2 + 70, cy - 10, 58);
-    g.fillStyle(0xffd54f, 0.85);
-    g.fillCircle(bx1 - 70, cy - 10, 8);
-    g.fillCircle(bx2 + 70, cy - 10, 8);
+    // Sombra central do corredor (onde ficam os inimigos)
+    const corW = Math.round(740 * corridorScale);
+    const corH = Math.round(floorY - 76);
+    g.fillStyle(0x100d1c, 0.92);
+    g.fillRect(cx - corW / 2, 76, corW, corH);
+
+    // Lajotas pixeladas do chão
+    g.fillStyle(0x141020, 1);
+    g.fillRect(0, floorY, GAME_WIDTH, GAME_HEIGHT - floorY);
+    const tileW = 136;
+    const tileH = 30;
+    for (let row = 0; floorY + row * (tileH + 8) < GAME_HEIGHT; row++) {
+      const offset = row % 2 === 1 ? 68 : 0;
+      g.fillStyle(row === 0 ? 0x261e3b : 0x1c152e, 1);
+      for (let x = -68 + offset; x < GAME_WIDTH; x += tileW + 10) {
+        g.fillRect(x, floorY + 8 + row * (tileH + 8), tileW, tileH);
+      }
+    }
+
+    // Colunas de pedra laterais com capitel, base e juntas
+    const drawColumn = (colX: number) => {
+      const colW = 104;
+      const colTop = 64;
+      const colH = floorY - colTop;
+      g.fillStyle(0x2b2143, 1);
+      g.fillRect(colX, colTop, colW, colH);
+      g.fillStyle(0x69517d, 1);
+      g.fillRect(colX - 8, colTop - 10, colW + 16, 16);
+      g.fillRect(colX - 8, floorY - 12, colW + 16, 16);
+
+      g.fillStyle(0x463655, 1);
+      for (let jy = colTop + 42; jy < floorY - 24; jy += 46) {
+        g.fillRect(colX + 4, jy, colW - 8, 3);
+      }
+
+      // Tocha pixelada acesa na coluna
+      const tx = colX + colW / 2;
+      const ty = colTop + Math.round(colH * 0.45);
+      g.fillStyle(0x6b4423, 1);
+      g.fillRect(tx - 5, ty, 10, 26);
+      g.fillStyle(0xff9466, 0.22);
+      g.fillCircle(tx, ty - 8, 42);
+      g.fillStyle(0xff9466, 1);
+      g.fillRect(tx - 10, ty - 20, 20, 20);
+      g.fillStyle(0xf8cd72, 1);
+      g.fillRect(tx - 6, ty - 14, 12, 12);
+    };
+
+    drawColumn(34);
+    drawColumn(GAME_WIDTH - 138);
   }
 
   private createFirstPersonStaff(): void {

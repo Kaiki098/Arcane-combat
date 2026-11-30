@@ -1,17 +1,22 @@
 import Phaser from 'phaser';
 
 /**
- * Gera proceduralmente as texturas medievais do MVP (partículas e inimigos),
- * garantindo identidade visual sem depender de arquivos de imagem externos.
+ * Carrega os sprites pixel-art baixados do Figma (Espectro Glacial e Ígneo Abissal)
+ * e gera proceduralmente partículas e o Golem Neutro no mesmo estilo pixel-art.
  */
 export class BootScene extends Phaser.Scene {
   constructor() {
     super({ key: 'BootScene' });
   }
 
+  public preload(): void {
+    this.load.svg('enemy-ice', `${import.meta.env.BASE_URL}sprites/enemy-ice.svg`, { width: 180, height: 153 });
+    this.load.svg('enemy-fire', `${import.meta.env.BASE_URL}sprites/enemy-fire.svg`, { width: 180, height: 135 });
+  }
+
   public create(): void {
     this.createParticleTexture();
-    this.createEnemyTextures();
+    this.createNeutralGolemTexture();
 
     this.scene.start('MenuScene');
   }
@@ -19,62 +24,37 @@ export class BootScene extends Phaser.Scene {
   private createParticleTexture(): void {
     const g = this.make.graphics({ x: 0, y: 0 });
     g.fillStyle(0xffffff, 1);
-    g.fillCircle(6, 6, 5);
-    g.generateTexture('particle', 12, 12);
+    g.fillRect(0, 0, 8, 8);
+    g.generateTexture('particle', 8, 8);
     g.destroy();
   }
 
-  private createEnemyTextures(): void {
-    // Inimigo de Gelo (Espectro Glacial)
-    const ice = this.make.graphics({ x: 0, y: 0 });
-    ice.fillStyle(0x0ea5e9, 0.35);
-    ice.fillCircle(28, 28, 25);
-    ice.fillStyle(0x38bdf8, 1);
-    ice.fillPoints(
-      [
-        new Phaser.Math.Vector2(28, 4),
-        new Phaser.Math.Vector2(48, 22),
-        new Phaser.Math.Vector2(40, 50),
-        new Phaser.Math.Vector2(16, 50),
-        new Phaser.Math.Vector2(8, 22),
-      ],
-      true,
-    );
-    ice.lineStyle(2, 0xe0f2fe, 1);
-    ice.strokeCircle(28, 28, 13);
-    ice.fillStyle(0x0b0914, 1);
-    ice.fillCircle(22, 24, 3);
-    ice.fillCircle(34, 24, 3);
-    ice.generateTexture('enemy-ice', 56, 56);
-    ice.destroy();
+  private createNeutralGolemTexture(): void {
+    const g = this.make.graphics({ x: 0, y: 0 });
+    // Silhueta pixel-art de Golem de Pedra (168x144)
+    g.fillStyle(0x463655, 1);
+    g.fillRect(36, 12, 96, 24);
+    g.fillRect(20, 36, 128, 72);
+    g.fillRect(36, 108, 32, 26);
+    g.fillRect(100, 108, 32, 26);
 
-    // Inimigo de Fogo (Ígneo Abissal)
-    const fire = this.make.graphics({ x: 0, y: 0 });
-    fire.fillStyle(0xdc2626, 0.35);
-    fire.fillCircle(28, 28, 25);
-    fire.fillStyle(0xf97316, 1);
-    fire.fillCircle(28, 30, 18);
-    fire.fillStyle(0xef4444, 1);
-    fire.fillTriangle(12, 22, 20, 4, 26, 20);
-    fire.fillTriangle(30, 20, 38, 4, 44, 22);
-    fire.fillStyle(0xfef08a, 1);
-    fire.fillCircle(22, 28, 3.5);
-    fire.fillCircle(34, 28, 3.5);
-    fire.generateTexture('enemy-fire', 56, 56);
-    fire.destroy();
+    g.fillStyle(0x69517d, 1);
+    g.fillRect(42, 18, 84, 16);
+    g.fillRect(28, 42, 112, 58);
 
-    // Inimigo Neutro (Golem de Pedra)
-    const neutral = this.make.graphics({ x: 0, y: 0 });
-    neutral.fillStyle(0x475569, 1);
-    neutral.fillRoundedRect(6, 8, 44, 40, 10);
-    neutral.lineStyle(3, 0x94a3b8, 1);
-    neutral.strokeRoundedRect(6, 8, 44, 40, 10);
-    neutral.fillStyle(0xc9a24b, 1);
-    neutral.fillCircle(21, 25, 3.5);
-    neutral.fillCircle(35, 25, 3.5);
-    neutral.lineStyle(2, 0xcbd5e1, 0.8);
-    neutral.lineBetween(18, 36, 38, 36);
-    neutral.generateTexture('enemy-neutral', 56, 56);
-    neutral.destroy();
+    // Ombreiras e runa central
+    g.fillStyle(0xc1afd0, 1);
+    g.fillRect(14, 42, 18, 36);
+    g.fillRect(136, 42, 18, 36);
+
+    // Olhos e fenda
+    g.fillStyle(0xf8cd72, 1);
+    g.fillRect(54, 54, 16, 14);
+    g.fillRect(98, 54, 16, 14);
+    g.fillStyle(0x100d1c, 1);
+    g.fillRect(62, 82, 44, 8);
+
+    g.generateTexture('enemy-neutral', 168, 144);
+    g.destroy();
   }
 }

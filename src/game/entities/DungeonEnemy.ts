@@ -1,6 +1,18 @@
 import Phaser from 'phaser';
 import type { EnemyArchetype, EnemyElement, StatusEffect } from '../../types/game';
 
+const ELEMENT_HEX: Record<EnemyElement, number> = {
+  ice: 0x88dcf2,
+  fire: 0xff9466,
+  neutral: 0xc1afd0,
+};
+
+const ELEMENT_CSS: Record<EnemyElement, string> = {
+  ice: '#88DCF2',
+  fire: '#FF9466',
+  neutral: '#C1AFD0',
+};
+
 export class DungeonEnemy extends Phaser.GameObjects.Container {
   public readonly element: EnemyElement;
   public readonly archetype: EnemyArchetype;
@@ -11,9 +23,10 @@ export class DungeonEnemy extends Phaser.GameObjects.Container {
 
   private readonly baseY: number;
   private readonly sprite: Phaser.GameObjects.Image;
-  private readonly targetRing: Phaser.GameObjects.Arc;
+  private readonly targetFrame: Phaser.GameObjects.Rectangle;
   private readonly hpBg: Phaser.GameObjects.Rectangle;
   private readonly hpFill: Phaser.GameObjects.Rectangle;
+  private readonly intentBg: Phaser.GameObjects.Rectangle;
   private readonly intentText: Phaser.GameObjects.Text;
   private readonly statusText: Phaser.GameObjects.Text;
 
@@ -39,61 +52,71 @@ export class DungeonEnemy extends Phaser.GameObjects.Container {
     this.attackDamage = attackDamage;
     this.isBoss = isBoss;
 
-    const scale = isBoss ? 2.85 : 2.15;
+    const hexColor = ELEMENT_HEX[archetype.element];
+    const cssColor = ELEMENT_CSS[archetype.element];
+    const scale = isBoss ? 1.18 : 0.95;
 
-    this.targetRing = scene.add.circle(0, 12, isBoss ? 72 : 54, 0xc9a24b, 0.08);
-    this.targetRing.setStrokeStyle(2.5, 0xc9a24b, 0.0);
+    this.targetFrame = scene.add.rectangle(0, 6, isBoss ? 210 : 186, isBoss ? 186 : 162, hexColor, 0);
+    this.targetFrame.setStrokeStyle(2, 0xf8cd72, 0);
 
-    this.sprite = scene.add.image(0, 0, `enemy-${archetype.element}`).setScale(scale);
+    this.sprite = scene.add.image(0, 12, `enemy-${archetype.element}`).setScale(scale);
 
     const nameText = scene.add
-      .text(0, isBoss ? -112 : -88, isBoss ? `★ ${archetype.name}` : archetype.name, {
-        fontFamily: '"Cinzel", Georgia, serif',
-        fontSize: isBoss ? '16px' : '14px',
-        fontStyle: 'bold',
-        color: isBoss ? '#ffd54f' : '#f3ead3',
-        stroke: '#0b0914',
-        strokeThickness: 4,
-      })
+      .text(
+        0,
+        isBoss ? -128 : -112,
+        isBoss ? `★ ${archetype.name.toUpperCase()}` : archetype.name.toUpperCase(),
+        {
+          fontFamily: '"Pixelify Sans", monospace',
+          fontSize: isBoss ? '20px' : '18px',
+          fontStyle: 'bold',
+          color: cssColor,
+          stroke: '#07050E',
+          strokeThickness: 4,
+        },
+      )
       .setOrigin(0.5);
 
-    const barWidth = isBoss ? 140 : 108;
-    const barY = isBoss ? -90 : -68;
-    this.hpBg = scene.add.rectangle(0, barY, barWidth, 10, 0x0b0914, 0.9);
-    this.hpBg.setStrokeStyle(1.5, 0xc9a24b, 0.8);
+    const barWidth = isBoss ? 200 : 180;
+    const barY = isBoss ? -100 : -86;
+    this.hpBg = scene.add.rectangle(0, barY, barWidth, 10, 0x100d1c, 1);
+    this.hpBg.setStrokeStyle(1, 0x463655, 1);
 
     this.hpFill = scene.add
-      .rectangle(-barWidth / 2, barY, barWidth, 8, archetype.colorHex, 1)
+      .rectangle(-barWidth / 2, barY, barWidth, 8, hexColor, 1)
       .setOrigin(0, 0.5);
 
+    const intentY = isBoss ? 124 : 110;
+    this.intentBg = scene.add.rectangle(0, intentY, 152, 32, 0x2b2143, 1);
+    this.intentBg.setStrokeStyle(2, hexColor, 1);
+
     this.intentText = scene.add
-      .text(0, isBoss ? 92 : 74, `⚔️ Ataque: ${attackDamage}`, {
-        fontFamily: '"Crimson Pro", Georgia, serif',
-        fontSize: '17px',
+      .text(0, intentY, `ATAQUE: ${attackDamage}`, {
+        fontFamily: '"Pixelify Sans", monospace',
+        fontSize: '15px',
         fontStyle: 'bold',
-        color: '#fca5a5',
-        stroke: '#0b0914',
-        strokeThickness: 3,
+        color: cssColor,
       })
       .setOrigin(0.5);
 
     this.statusText = scene.add
-      .text(0, isBoss ? 114 : 94, '', {
-        fontFamily: '"Cinzel", Georgia, serif',
+      .text(0, intentY + 26, '', {
+        fontFamily: '"Pixelify Sans", monospace',
         fontSize: '13px',
         fontStyle: 'bold',
-        color: '#48d1ff',
-        stroke: '#0b0914',
+        color: '#88DCF2',
+        stroke: '#07050E',
         strokeThickness: 3,
       })
       .setOrigin(0.5);
 
     this.add([
-      this.targetRing,
+      this.targetFrame,
       this.sprite,
       nameText,
       this.hpBg,
       this.hpFill,
+      this.intentBg,
       this.intentText,
       this.statusText,
     ]);
@@ -102,7 +125,7 @@ export class DungeonEnemy extends Phaser.GameObjects.Container {
     // Leve flutuação idle em primeira pessoa
     scene.tweens.add({
       targets: this.sprite,
-      y: -6,
+      y: 6,
       duration: 1200 + Math.random() * 400,
       yoyo: true,
       repeat: -1,
@@ -115,8 +138,7 @@ export class DungeonEnemy extends Phaser.GameObjects.Container {
   }
 
   public setFocused(focused: boolean): void {
-    this.targetRing.setStrokeStyle(2.5, 0xffd54f, focused ? 0.9 : 0);
-    this.targetRing.setFillStyle(0xc9a24b, focused ? 0.14 : 0.04);
+    this.targetFrame.setStrokeStyle(2, 0xf8cd72, focused ? 0.55 : 0);
   }
 
   public applyStatusEffect(effect: StatusEffect): void {
@@ -127,16 +149,16 @@ export class DungeonEnemy extends Phaser.GameObjects.Container {
     this.statusType = effect.type;
 
     if (effect.type === 'slow') {
-      this.sprite.setTint(0x9be7ff);
+      this.sprite.setTint(0x88dcf2);
       this.statusText.setText('❄️ CONGELADO (-35% Dano)');
-      this.statusText.setColor('#48d1ff');
+      this.statusText.setColor('#88DCF2');
       const reduced = Math.max(1, Math.round(this.attackDamage * 0.65));
-      this.intentText.setText(`⚔️ Ataque: ${reduced}`);
+      this.intentText.setText(`ATAQUE: ${reduced}`);
     } else if (effect.type === 'stun') {
-      this.sprite.setTint(0xfff176);
+      this.sprite.setTint(0xf8cd72);
       this.statusText.setText('⚡ ATORDOADO (Sem Ataque)');
-      this.statusText.setColor('#ffd54f');
-      this.intentText.setText('⚔️ Atordoado');
+      this.statusText.setColor('#F8CD72');
+      this.intentText.setText('ATORDOADO');
     }
   }
 
@@ -156,15 +178,15 @@ export class DungeonEnemy extends Phaser.GameObjects.Container {
     this.sprite.setTintMode(Phaser.TintModes.MULTIPLY);
     this.sprite.clearTint();
     this.statusText.setText('');
-    this.intentText.setText(`⚔️ Ataque: ${this.attackDamage}`);
+    this.intentText.setText(`ATAQUE: ${this.attackDamage}`);
   }
 
   public playAttackLunge(onImpact: () => void, onComplete: () => void): void {
     this.scene.tweens.add({
       targets: this,
-      scaleX: 1.24,
-      scaleY: 1.24,
-      y: this.baseY + 34,
+      scaleX: 1.2,
+      scaleY: 1.2,
+      y: this.baseY + 28,
       duration: 180,
       ease: 'Cubic.easeIn',
       onComplete: () => {
@@ -203,9 +225,9 @@ export class DungeonEnemy extends Phaser.GameObjects.Container {
       if (!this.active || this.isDying) return;
       this.sprite.setTintMode(Phaser.TintModes.MULTIPLY);
       if (this.statusType === 'slow') {
-        this.sprite.setTint(0x9be7ff);
+        this.sprite.setTint(0x88dcf2);
       } else if (this.statusType === 'stun') {
-        this.sprite.setTint(0xfff176);
+        this.sprite.setTint(0xf8cd72);
       } else {
         this.sprite.clearTint();
       }
@@ -223,10 +245,10 @@ export class DungeonEnemy extends Phaser.GameObjects.Container {
     this.isDying = true;
     this.scene.tweens.add({
       targets: this,
-      scaleX: 1.4,
-      scaleY: 1.4,
+      scaleX: 1.35,
+      scaleY: 1.35,
       alpha: 0,
-      duration: 260,
+      duration: 240,
       ease: 'Cubic.easeOut',
       onComplete: () => this.destroy(),
     });

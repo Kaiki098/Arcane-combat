@@ -184,11 +184,46 @@ describe('ProgressionSystem', () => {
     expect(grimoire.getHintLevel('scalding_steam')).toBe(1);
   });
 
-  it('reset() restaura selos, cargas extras e maestria', () => {
+  it('acumula Barreira Arcana até o teto e Conjuração Veloz sem teto', () => {
+    const { grimoire, progression } = setup();
+    const barrier: RewardCard = {
+      id: 'arcane_barrier',
+      kind: 'arcane_barrier',
+      title: 'Barreira Arcana',
+      description: '',
+    };
+    const swift: RewardCard = {
+      id: 'swift_casting',
+      kind: 'swift_casting',
+      title: 'Conjuração Veloz',
+      description: '',
+    };
+
+    expect(progression.getDamageReduction()).toBe(0);
+    for (let i = 0; i < 6; i++) {
+      progression.applyReward(barrier, grimoire);
+    }
+    expect(progression.getDamageReduction()).toBeCloseTo(PROGRESSION_CONFIG.BARRIER_MAX);
+
+    expect(progression.getSwiftCastBonus()).toBe(0);
+    progression.applyReward(swift, grimoire);
+    progression.applyReward(swift, grimoire);
+    expect(progression.getSwiftCastBonus()).toBeCloseTo(PROGRESSION_CONFIG.SWIFT_STEP * 2);
+  });
+
+  it('reset() restaura selos, cargas extras, barreira, conjuração veloz e maestria', () => {
     const { grimoire, progression } = setup();
     clearGuidedRooms(progression, grimoire);
     progression.applyReward(
       { id: 'extra_charge', kind: 'extra_charge', title: '', description: '' },
+      grimoire,
+    );
+    progression.applyReward(
+      { id: 'arcane_barrier', kind: 'arcane_barrier', title: '', description: '' },
+      grimoire,
+    );
+    progression.applyReward(
+      { id: 'swift_casting', kind: 'swift_casting', title: '', description: '' },
       grimoire,
     );
     progression.applyReward(
@@ -199,6 +234,8 @@ describe('ProgressionSystem', () => {
     progression.reset();
     expect(Array.from(progression.getUnlockedSeals())).toEqual(['fire']);
     expect(progression.getExtraCharges()).toBe(0);
+    expect(progression.getDamageReduction()).toBe(0);
+    expect(progression.getSwiftCastBonus()).toBe(0);
     expect(progression.getMasteryMultiplier('fireball')).toBe(1);
 
     // A sequência guiada recomeça do selo de Gelo

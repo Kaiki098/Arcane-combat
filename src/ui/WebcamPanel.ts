@@ -15,6 +15,7 @@ const STATUS_LABELS: Record<CameraStatusEvent['status'], string> = {
 export class WebcamPanel {
   private readonly statusBadge: HTMLElement;
   private readonly placeholder: HTMLElement;
+  private readonly placeholderText: HTMLElement;
   private readonly gestureLabel: HTMLElement;
   private readonly motionBar: HTMLElement;
   private readonly claheBtn: HTMLButtonElement;
@@ -27,6 +28,7 @@ export class WebcamPanel {
   ) {
     this.statusBadge = document.getElementById('webcam-status-badge') as HTMLElement;
     this.placeholder = document.getElementById('webcam-placeholder') as HTMLElement;
+    this.placeholderText = document.getElementById('webcam-placeholder-text') as HTMLElement;
     this.gestureLabel = document.getElementById('webcam-gesture-label') as HTMLElement;
     this.motionBar = document.getElementById('webcam-motion-bar') as HTMLElement;
     this.claheBtn = document.getElementById('btn-toggle-clahe') as HTMLButtonElement;
@@ -69,7 +71,7 @@ export class WebcamPanel {
         const isActive = evt.status === 'active';
         this.placeholder.classList.toggle('hidden', isActive);
         if (!isActive) {
-          this.placeholder.textContent = evt.message ?? 'Câmera inativa';
+          this.placeholderText.textContent = evt.message ?? 'Câmera inativa';
         }
 
         this.cameraBtn.textContent = isActive ? 'Desligar Câmera' : 'Ativar Câmera';

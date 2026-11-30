@@ -1,14 +1,7 @@
 import { SEAL_DEFINITIONS, SEAL_ORDER } from '../config/seals';
 import type { EventBus } from '../systems/EventBus';
-import type { GameStateSnapshot, SpellElement, TurnPhase } from '../types/game';
+import type { GameStateSnapshot, SpellElement } from '../types/game';
 import type { VisionSnapshot } from '../types/vision';
-
-const TURN_LABELS: Record<TurnPhase, string> = {
-  player_turn: 'SEU TURNO — monte sua magia',
-  enemy_turn: 'TURNO INIMIGO',
-  advancing: 'Avançando pela masmorra...',
-  reward: 'RECOMPENSA',
-};
 
 /** Tempo por selo (ms) a partir do qual a barra de pulso arcano zera. */
 const TEMPO_METER_SLOW_MS = 1200;
@@ -20,7 +13,6 @@ export class HudManager {
   private scoreEl!: HTMLDivElement;
   private locationEl!: HTMLDivElement;
   private chargesEl!: HTMLDivElement;
-  private turnEl!: HTMLDivElement;
   private sequenceEl!: HTMLDivElement;
   private tempoLabelEl!: HTMLElement;
   private tempoFillEl!: HTMLDivElement;
@@ -42,7 +34,7 @@ export class HudManager {
       return `
         <div class="spell-slot seal-slot spell-${element}" data-seal="${element}">
           <div class="spell-name" style="color: ${seal.cssColor}">
-            <span class="seal-glyph">${seal.glyph}</span> ${seal.name}
+            ${seal.name.toUpperCase()}
           </div>
           <div class="spell-gesture">${seal.gestureLabel}</div>
         </div>
@@ -51,7 +43,7 @@ export class HudManager {
 
     this.root.innerHTML = `
       <div class="hud-top">
-        <div class="hud-card">
+        <div class="hud-card hud-hp-card">
           <div class="hud-title">Vitalidade do Mago</div>
           <div class="hp-bar-wrap">
             <div id="hud-hp-fill" class="hp-bar-fill" style="width: 100%"></div>
@@ -62,11 +54,11 @@ export class HudManager {
         <div class="hud-card hud-stats">
           <div>
             <div class="hud-title">Masmorra</div>
-            <div id="hud-location" class="stat-value">Andar 1 • 1/4</div>
+            <div id="hud-location" class="stat-value">ANDAR 1 · SALA 1/4</div>
           </div>
           <div>
             <div class="hud-title">Lançamentos</div>
-            <div id="hud-charges" class="stat-value">● ● ● ●</div>
+            <div id="hud-charges" class="stat-value charges-squares">■ ■ ■ ■</div>
           </div>
           <div>
             <div class="hud-title">Pontuação</div>
@@ -75,26 +67,27 @@ export class HudManager {
         </div>
       </div>
 
-      <div id="hud-turn" class="turn-banner"></div>
+      <div id="hud-hand-alert" class="hand-alert">
+        Mão fora de alcance — posicione sua mão diante da webcam
+      </div>
 
       <div class="hud-bottom">
-        <div class="hud-bottom-left">
-          <div class="hud-card craft-card">
+        <div class="hud-card craft-bar-full">
+          <div class="craft-left">
             <div class="craft-head">
               <span class="hud-title">Criação de Magia</span>
               <strong id="hud-tempo-label" class="tempo-label">—</strong>
             </div>
-            <div id="hud-sequence" class="craft-sequence"></div>
-            <div class="tempo-track"><div id="hud-tempo-fill" class="tempo-fill"></div></div>
-            <div id="hud-last-cast" class="last-cast"></div>
+            <div class="craft-main-row">
+              <div id="hud-sequence" class="craft-sequence"></div>
+              <div class="craft-copy">
+                <div id="hud-last-cast" class="last-cast">Monte selos e abra a mão para lançar.</div>
+                <div class="craft-subhint">Indicador: Fogo · Mão aberta: lançar · Punho: reiniciar</div>
+                <div class="tempo-track"><div id="hud-tempo-fill" class="tempo-fill"></div></div>
+              </div>
+            </div>
           </div>
           <div class="spell-bar">${sealSlotsMarkup}</div>
-        </div>
-        <div class="hud-bottom-right">
-          <div id="hud-hand-alert" class="hand-alert">
-            Mão fora de alcance — posicione sua mão diante da webcam
-          </div>
-          <div class="hud-hint">✊ reinicia • 🖐️ lança</div>
         </div>
       </div>
     `;
@@ -104,7 +97,6 @@ export class HudManager {
     this.scoreEl = this.root.querySelector('#hud-score') as HTMLDivElement;
     this.locationEl = this.root.querySelector('#hud-location') as HTMLDivElement;
     this.chargesEl = this.root.querySelector('#hud-charges') as HTMLDivElement;
-    this.turnEl = this.root.querySelector('#hud-turn') as HTMLDivElement;
     this.sequenceEl = this.root.querySelector('#hud-sequence') as HTMLDivElement;
     this.tempoLabelEl = this.root.querySelector('#hud-tempo-label') as HTMLElement;
     this.tempoFillEl = this.root.querySelector('#hud-tempo-fill') as HTMLDivElement;
@@ -123,9 +115,14 @@ export class HudManager {
         this.root.classList.remove('hidden');
       }),
       this.eventBus.on('game:restart', () => {
+        document.body.classList.add('in-combat');
         this.root.classList.remove('hidden');
       }),
       this.eventBus.on('game:over', () => {
+        document.body.classList.remove('in-combat');
+        this.root.classList.add('hidden');
+      }),
+      this.eventBus.on('game:exit', () => {
         this.root.classList.add('hidden');
       }),
       this.eventBus.on('game:state', (snapshot: GameStateSnapshot) => {
@@ -142,14 +139,11 @@ export class HudManager {
     this.hpFillEl.style.width = `${pct}%`;
     this.hpTextEl.textContent = `${state.hp} / ${state.maxHp}`;
     this.scoreEl.textContent = String(state.score);
-    this.locationEl.textContent = `Andar ${state.floor} • ${state.roomNumber}/${state.totalRoomsInFloor}`;
+    this.locationEl.textContent = `ANDAR ${state.floor} · SALA ${state.roomNumber}/${state.totalRoomsInFloor}`;
 
     this.chargesEl.textContent = Array.from({ length: state.maxCharges }, (_, i) =>
-      i < state.chargesRemaining ? '●' : '○',
+      i < state.chargesRemaining ? '■' : '□',
     ).join(' ');
-
-    this.turnEl.textContent = TURN_LABELS[state.turnPhase];
-    this.turnEl.className = `turn-banner turn-${state.turnPhase}`;
 
     this.renderSequence(state);
     this.renderTempo(state);
@@ -161,19 +155,21 @@ export class HudManager {
       const isUnlocked = unlocked.has(element);
       slot.classList.toggle('locked', !isUnlocked);
       slot.classList.toggle('active', isUnlocked && state.activeGesture === seal.gesture);
-      const glyph = slot.querySelector('.seal-glyph');
-      if (glyph) glyph.textContent = isUnlocked ? seal.glyph : '🔒';
+      const gestureEl = slot.querySelector('.spell-gesture');
+      if (gestureEl) {
+        gestureEl.textContent = isUnlocked ? seal.gestureLabel : 'BLOQUEADO';
+      }
     }
   }
 
   private renderSequence(state: GameStateSnapshot): void {
     const slots = Array.from({ length: 3 }, (_, index) => {
       const element = state.sealSequence[index];
-      if (!element) return '<span class="rune-slot empty">◌</span>';
+      if (!element) return '<span class="rune-slot empty">+</span>';
       const seal = SEAL_DEFINITIONS[element];
       return `<span class="rune-slot filled" style="border-color: ${seal.cssColor}; color: ${seal.cssColor}">${seal.glyph}</span>`;
     });
-    this.sequenceEl.innerHTML = slots.join('<span class="rune-arrow">→</span>');
+    this.sequenceEl.innerHTML = slots.join('<span class="rune-arrow">&gt;</span>');
   }
 
   private renderTempo(state: GameStateSnapshot): void {

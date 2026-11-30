@@ -20,22 +20,25 @@ export class GameOverScene extends Phaser.Scene {
     const cy = GAME_HEIGHT / 2;
 
     const bg = this.add.graphics();
-    bg.fillStyle(0x0b0714, 0.96);
+    bg.fillStyle(0x100d1c, 0.96);
     bg.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
-    bg.fillStyle(0x160f26, 0.95);
-    bg.fillRoundedRect(cx - 280, cy - 190, 560, 380, 14);
-    bg.lineStyle(2.5, 0xc9a24b, 0.9);
-    bg.strokeRoundedRect(cx - 280, cy - 190, 560, 380, 14);
+    // Sombra dura + Painel pixel-art
+    bg.fillStyle(0x07050e, 1);
+    bg.fillRect(cx - 276, cy - 186, 560, 380);
+    bg.fillStyle(0x211a35, 1);
+    bg.fillRect(cx - 280, cy - 190, 560, 380);
+    bg.lineStyle(2, 0x69517d, 1);
+    bg.strokeRect(cx - 280, cy - 190, 560, 380);
 
     this.add
       .text(cx, cy - 125, 'FIM DA BATALHA', {
-        fontFamily: '"Cinzel", Georgia, serif',
-        fontSize: '44px',
+        fontFamily: '"Pixelify Sans", monospace',
+        fontSize: '42px',
         fontStyle: 'bold',
-        color: '#e04f5f',
-        stroke: '#1b0912',
-        strokeThickness: 5,
+        color: '#E04F5F',
+        stroke: '#07050E',
+        strokeThickness: 6,
       })
       .setOrigin(0.5);
 
@@ -48,39 +51,40 @@ export class GameOverScene extends Phaser.Scene {
       .text(
         cx,
         cy - 25,
-        `Pontuação Final: ${score}\nInimigos Derrotados: ${defeated}\nAndar ${floor} • Sala ${room}`,
+        `Pontuação Final: ${score}\nInimigos Derrotados: ${defeated}\nAndar ${floor} · Sala ${room}`,
         {
-          fontFamily: '"Crimson Pro", Georgia, serif',
-          fontSize: '26px',
-          color: '#f3ead3',
+          fontFamily: '"VT323", monospace',
+          fontSize: '28px',
+          color: '#FFF1D0',
           align: 'center',
           lineSpacing: 10,
         },
       )
       .setOrigin(0.5);
 
+    this.add.rectangle(cx + 4, cy + 109, 290, 58, 0x07050e, 1);
     const retryBtn = this.add
-      .rectangle(cx, cy + 105, 290, 58, 0x2a1a45, 1)
-      .setStrokeStyle(2, 0xc9a24b, 1)
+      .rectangle(cx, cy + 105, 290, 58, 0x2b2143, 1)
+      .setStrokeStyle(2, 0xf8cd72, 1)
       .setInteractive({ useHandCursor: true });
 
     const retryLabel = this.add
       .text(cx, cy + 105, 'JOGAR NOVAMENTE', {
-        fontFamily: '"Cinzel", Georgia, serif',
-        fontSize: '22px',
+        fontFamily: '"Pixelify Sans", monospace',
+        fontSize: '20px',
         fontStyle: 'bold',
-        color: '#f3ead3',
+        color: '#F8CD72',
       })
       .setOrigin(0.5);
 
     retryBtn.on('pointerover', () => {
-      retryBtn.setFillStyle(0x412869, 1);
-      retryLabel.setColor('#ffd54f');
+      retryBtn.setFillStyle(0x463655, 1);
+      retryLabel.setColor('#FFF1D0');
     });
 
     retryBtn.on('pointerout', () => {
-      retryBtn.setFillStyle(0x2a1a45, 1);
-      retryLabel.setColor('#f3ead3');
+      retryBtn.setFillStyle(0x2b2143, 1);
+      retryLabel.setColor('#F8CD72');
     });
 
     retryBtn.on('pointerdown', () => {
