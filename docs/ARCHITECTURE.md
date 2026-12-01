@@ -26,16 +26,17 @@ scripts/
 └── copy-mediapipe-wasm.mjs # Copia binários WASM do MediaPipe para public/wasm/mediapipe/ no postinstall
 
 src/
-├── config/          # constants.ts, elements.ts, seals.ts, recipes.ts e tempo.ts
+├── config/          # constants.ts, elements.ts, seals.ts, recipes.ts, tempo.ts, biomes.ts e creatures.ts
 ├── styles/          # main.css (design system Pixel-Art Dark Arcane para todas as telas)
 ├── types/           # vision.ts, visionPorts.ts, storage.ts, game.ts e events.ts
 ├── vision/          # CameraManager, OpenCvProcessor, HandTracker, GestureRecognizer, VisionOverlay e VisionService
 ├── systems/         # Regras puras (EventBus, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, CombatSystem, DungeonSystem, DungeonMapSystem, GameState)
-├── game/            # PhaserGame + scenes (Boot, Menu, DungeonScene, GameOver) + entities (DungeonEnemy)
+├── game/            # PhaserGame + scenes (Boot, Menu, DungeonScene, GameOver) + entities (DungeonEnemy) + renderers (BiomeRenderer)
 ├── ui/              # StartScreen, SanctuaryNav, CalibrationScreen, GrimoirePanel, ProgressionScreen, EvolutionOverlay, HudManager, PauseMenuPanel, BrowserStorage, WebcamPanel e pixelIcons
 └── main.ts          # Composition Root: instancia dependências e conecta Visão, Jogo, Perfil, Grimório e UI
 
 tests/
+├── config/          # biomes.test.ts
 ├── vision/          # GestureRecognizer.test.ts e VisionService.test.ts
 └── systems/         # EventBus, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, CombatSystem, DungeonSystem, DungeonMapSystem e GameState
 ```

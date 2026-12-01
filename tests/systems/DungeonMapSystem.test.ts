@@ -148,6 +148,8 @@ describe('DungeonMapSystem', () => {
     expect(slices.length).toBeGreaterThanOrEqual(3);
     expect(slices[0].depth).toBe(0);
     expect(slices[0].cellType).toBe('start');
+    expect(typeof slices[0].leftAheadWall).toBe('boolean');
+    expect(typeof slices[0].rightAheadWall).toBe('boolean');
     expect(slices[2].depth).toBe(2);
     expect(slices[2].cellType).toBe('encounter');
 

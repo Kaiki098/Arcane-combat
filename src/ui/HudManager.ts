@@ -1,3 +1,4 @@
+import { BIOME_THEMES, getBiomeForFloor } from '../config/biomes';
 import { SEAL_DEFINITIONS, SEAL_ORDER } from '../config/seals';
 import type { EventBus } from '../systems/EventBus';
 import type {
@@ -175,11 +176,12 @@ export class HudManager {
     this.hpFillEl.style.width = `${pct}%`;
     this.hpTextEl.textContent = `${state.hp} / ${state.maxHp}`;
     this.scoreEl.textContent = String(state.score);
+    const biomeShort = BIOME_THEMES[getBiomeForFloor(state.floor)].shortName;
     this.exploreControlsEl.classList.toggle('hidden', state.turnPhase !== 'exploring');
     this.locationEl.textContent =
       state.turnPhase === 'exploring'
-        ? `ANDAR ${state.floor} · EXPLORANDO`
-        : `ANDAR ${state.floor} · SALA ${state.roomNumber}/${state.totalRoomsInFloor}`;
+        ? `ANDAR ${state.floor} · ${biomeShort}`
+        : `ANDAR ${state.floor} · ${biomeShort} (${state.roomNumber}/${state.totalRoomsInFloor})`;
 
     this.chargesEl.textContent = Array.from({ length: state.maxCharges }, (_, i) =>
       i < state.chargesRemaining ? '■' : '□',

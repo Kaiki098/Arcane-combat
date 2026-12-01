@@ -16,6 +16,7 @@ Este diretório armazena todas as decisões arquiteturais relevantes do projeto 
 | [0008](./0008-jutsus-por-selos-descoberta-e-progressao.md) | Magias por selos, descoberta de receitas e progressão | Aceito |
 | [0009](./0009-perfil-persistente-e-ui-santuario.md) | Perfil persistente e interface fullscreen do Santuário e Evoluções | Aceito |
 | [0010](./0010-exploracao-em-grid-blobber.md) | Exploração em grid (Blobber 1ª pessoa) inspirada em Vampire Crawlers | Aceito |
+| [0011](./0011-cenarios-25d-biomas-torre-do-desatino.md) | Cenários 2.5D pixel-art em 3 camadas (Biomas da Torre do Desatino) | Aceito |
 
 ---
 

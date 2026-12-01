@@ -54,12 +54,24 @@ export class DungeonEnemy extends Phaser.GameObjects.Container {
 
     const hexColor = ELEMENT_HEX[archetype.element];
     const cssColor = ELEMENT_CSS[archetype.element];
-    const scale = isBoss ? 1.18 : 0.95;
+    const textureKey =
+      archetype.spriteKey && scene.textures.exists(archetype.spriteKey)
+        ? archetype.spriteKey
+        : `enemy-${archetype.element}`;
 
-    this.targetFrame = scene.add.rectangle(0, 6, isBoss ? 210 : 186, isBoss ? 186 : 162, hexColor, 0);
+    this.targetFrame = scene.add.rectangle(0, 6, isBoss ? 228 : 192, isBoss ? 196 : 164, hexColor, 0);
     this.targetFrame.setStrokeStyle(2, 0xf8cd72, 0);
 
-    this.sprite = scene.add.image(0, 12, `enemy-${archetype.element}`).setScale(scale);
+    this.sprite = scene.add.image(0, 12, textureKey);
+    const targetHeight = isBoss ? 176 : 142;
+    const scale = this.sprite.height > 0 ? targetHeight / this.sprite.height : isBoss ? 1.18 : 0.95;
+    this.sprite.setScale(scale);
+
+    // Sombra de contato em pixels (referência do Figma #13:92144)
+    const shadowY = 12 + Math.round(targetHeight * 0.44);
+    const shadowOuterW = isBoss ? 186 : 134;
+    const shadowOuter = scene.add.rectangle(0, shadowY, shadowOuterW, 18, 0x0b0716, 0.52);
+    const shadowInner = scene.add.rectangle(0, shadowY, Math.round(shadowOuterW * 0.72), 10, 0x07040f, 0.72);
 
     const nameText = scene.add
       .text(
@@ -112,6 +124,8 @@ export class DungeonEnemy extends Phaser.GameObjects.Container {
 
     this.add([
       this.targetFrame,
+      shadowOuter,
+      shadowInner,
       this.sprite,
       nameText,
       this.hpBg,

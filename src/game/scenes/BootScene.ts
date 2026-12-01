@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
+import { BIOME_BACKDROPS } from '../../config/biomes';
+import { CREATURE_SPRITES } from '../../config/creatures';
 
 /**
- * Carrega os sprites pixel-art baixados do Figma (Espectro Glacial e Ígneo Abissal)
+ * Carrega os sprites pixel-art e cenários oficiais baixados do Figma (Torre do Desatino)
  * e gera proceduralmente partículas e o Golem Neutro no mesmo estilo pixel-art.
  */
 export class BootScene extends Phaser.Scene {
@@ -12,6 +14,14 @@ export class BootScene extends Phaser.Scene {
   public preload(): void {
     this.load.svg('enemy-ice', `${import.meta.env.BASE_URL}sprites/enemy-ice.svg`, { width: 180, height: 153 });
     this.load.svg('enemy-fire', `${import.meta.env.BASE_URL}sprites/enemy-fire.svg`, { width: 180, height: 135 });
+
+    for (const creature of CREATURE_SPRITES) {
+      this.load.image(creature.key, `${import.meta.env.BASE_URL}sprites/creatures/${creature.file}`);
+    }
+
+    for (const backdrop of BIOME_BACKDROPS) {
+      this.load.image(backdrop.key, `${import.meta.env.BASE_URL}assets/biomes/${backdrop.file}`);
+    }
   }
 
   public create(): void {

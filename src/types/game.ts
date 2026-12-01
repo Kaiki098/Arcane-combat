@@ -44,6 +44,7 @@ export interface SealDefinition {
 export interface EnemyArchetype {
   element: EnemyElement;
   name: string;
+  spriteKey?: string;
   baseHp: number;
   baseSpeed: number;
   contactDamage: number;

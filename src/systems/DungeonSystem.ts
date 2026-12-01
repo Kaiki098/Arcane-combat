@@ -1,4 +1,5 @@
-import { ENEMY_ARCHETYPES } from '../config/elements';
+import { getBiomeForFloor } from '../config/biomes';
+import { BIOME_CREATURES } from '../config/creatures';
 import type { EnemyArchetype, EnemyElement } from '../types/game';
 
 export interface RoomEnemySpec {
@@ -63,12 +64,12 @@ export class DungeonSystem {
   ): DungeonRoom {
     const hpScale = 1 + (floor - 1) * 0.25;
     const dmgScale = 1 + (floor - 1) * 0.15;
+    const biome = getBiomeForFloor(floor);
+    const roster = BIOME_CREATURES[biome];
 
     if (isBossRoom) {
-      const bossElement = this.pickElement(randomFn());
-      const bossArch = ENEMY_ARCHETYPES[bossElement];
-      const minionElement = this.pickElement(randomFn());
-      const minionArch = ENEMY_ARCHETYPES[minionElement];
+      const bossArch = roster.boss;
+      const minionArch = roster.commons[Math.floor(randomFn() * roster.commons.length)] ?? roster.commons[0];
 
       return {
         floor,
@@ -77,11 +78,7 @@ export class DungeonSystem {
         isBossRoom: true,
         enemies: [
           {
-            archetype: {
-              ...bossArch,
-              name: `Guardião ${bossArch.name}`,
-              scoreValue: bossArch.scoreValue * 2,
-            },
+            archetype: bossArch,
             scaledHp: Math.round(bossArch.baseHp * 2.1 * hpScale),
             attackDamage: Math.round(bossArch.contactDamage * 1.45 * dmgScale),
             isBoss: true,
@@ -100,8 +97,9 @@ export class DungeonSystem {
     const enemies: RoomEnemySpec[] = [];
 
     for (let i = 0; i < enemyCount; i++) {
-      const el = this.pickElement(randomFn());
-      const arch = ENEMY_ARCHETYPES[el];
+      // Garante variedade mostrando as duas criaturas comuns do bioma
+      const idx = i < roster.commons.length ? i : Math.floor(randomFn() * roster.commons.length);
+      const arch = roster.commons[idx] ?? roster.commons[0];
       enemies.push({
         archetype: arch,
         scaledHp: Math.round(arch.baseHp * hpScale),

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { BIOME_THEMES, getBiomeForFloor, resolveActiveBiome } from '../../config/biomes';
 import { GAME_HEIGHT, GAME_WIDTH } from '../../config/constants';
 import { SEAL_CONFIG, SEAL_DEFINITIONS } from '../../config/seals';
 import { CombatSystem } from '../../systems/CombatSystem';
@@ -23,8 +24,10 @@ import type {
 } from '../../types/game';
 import type { RecognizedGesture, VisionSnapshot } from '../../types/vision';
 import { DungeonEnemy } from '../entities/DungeonEnemy';
+import { BiomeRenderer } from '../renderers/BiomeRenderer';
 
 const STATE_EMIT_INTERVAL_MS = 100;
+const AMBIENT_RENDER_INTERVAL_MS = 120;
 
 export class DungeonScene extends Phaser.Scene {
   private eventBus!: EventBus;
@@ -37,7 +40,7 @@ export class DungeonScene extends Phaser.Scene {
   private readonly dungeonSystem = new DungeonSystem();
   private readonly dungeonMap = new DungeonMapSystem();
 
-  private corridorGraphics!: Phaser.GameObjects.Graphics;
+  private biomeRenderer!: BiomeRenderer;
   private staffContainer!: Phaser.GameObjects.Container;
   private staffOrb!: Phaser.GameObjects.Arc;
   private runeGraphics!: Phaser.GameObjects.Graphics;
@@ -55,6 +58,7 @@ export class DungeonScene extends Phaser.Scene {
 
   private lastSealStateKey = '';
   private lastStateEmitMs = -Infinity;
+  private lastAmbientRenderMs = -Infinity;
 
   constructor() {
     super({ key: 'DungeonScene' });
@@ -83,8 +87,9 @@ export class DungeonScene extends Phaser.Scene {
     this.isStepping = false;
     this.lastSealStateKey = '';
     this.lastStateEmitMs = -Infinity;
+    this.lastAmbientRenderMs = -Infinity;
 
-    this.corridorGraphics = this.add.graphics().setDepth(1);
+    this.biomeRenderer = new BiomeRenderer(this);
     this.createFirstPersonStaff();
 
     this.damageFlash = this.add
@@ -149,6 +154,7 @@ export class DungeonScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.unsubscribeVision?.();
       this.unsubscribeVision = null;
+      this.biomeRenderer?.destroy();
       unsubExplore();
       unsubReward();
       unsubExit();
@@ -161,6 +167,11 @@ export class DungeonScene extends Phaser.Scene {
   public update(time: number): void {
     const state = this.gameState.getSnapshot();
     if (state.isGameOver) return;
+
+    if (!this.isStepping && time - this.lastAmbientRenderMs >= AMBIENT_RENDER_INTERVAL_MS) {
+      this.lastAmbientRenderMs = time;
+      this.renderExplorationView(0, 0, time);
+    }
 
     const vision = this.latestVision;
     const handDetected = Boolean(vision?.handDetected);
@@ -435,8 +446,9 @@ export class DungeonScene extends Phaser.Scene {
     this.drawRunes([]);
     this.updateStaffOrbColor(null);
     this.setPhase('exploring');
-    this.renderExplorationView(0, 0);
-    this.showRoomBanner(`ANDAR ${floor} — EXPLORE A MASMORRA`);
+    this.renderExplorationView(0, 0, this.time.now);
+    const biomeName = BIOME_THEMES[getBiomeForFloor(floor)].name.toUpperCase();
+    this.showRoomBanner(`ANDAR ${floor} — ${biomeName}`);
   }
 
   private setupExplorationKeyboard(): void {
@@ -521,41 +533,42 @@ export class DungeonScene extends Phaser.Scene {
 
   private playTurnTransition(dir: 1 | -1): void {
     this.isStepping = true;
-    const anim = { offsetX: dir * 48 };
+    const anim = { offsetX: dir * 92 };
     this.tweens.add({
       targets: anim,
       offsetX: 0,
-      duration: 110,
+      duration: 130,
       ease: 'Cubic.easeOut',
-      onUpdate: () => this.renderExplorationView(anim.offsetX, 0),
+      onUpdate: () => this.renderExplorationView(anim.offsetX, 0, this.time.now, 0),
       onComplete: () => {
         this.isStepping = false;
-        this.renderExplorationView(0, 0);
+        this.renderExplorationView(0, 0, this.time.now, 0);
       },
     });
   }
 
   private playStepTransition(onArrived: () => void): void {
     this.isStepping = true;
-    const bob = { y: 0 };
+    const anim = { progress: 0 };
     const baseStaffY = GAME_HEIGHT - 44;
 
     this.tweens.add({
-      targets: bob,
-      y: 12,
-      duration: 75,
-      yoyo: true,
+      targets: anim,
+      progress: 1,
+      duration: 145,
       ease: 'Sine.easeInOut',
       onUpdate: () => {
-        this.renderExplorationView(0, bob.y);
+        const bobY = Math.sin(anim.progress * Math.PI) * 14;
+        const dolly = Math.sin(anim.progress * Math.PI * 0.5);
+        this.renderExplorationView(0, bobY, this.time.now, dolly);
         if (this.staffContainer) {
-          this.staffContainer.y = baseStaffY + bob.y * 0.65;
+          this.staffContainer.y = baseStaffY + bobY * 0.65;
         }
       },
       onComplete: () => {
         this.isStepping = false;
         if (this.staffContainer) this.staffContainer.y = baseStaffY;
-        this.renderExplorationView(0, 0);
+        this.renderExplorationView(0, 0, this.time.now, 0);
         onArrived();
       },
     });
@@ -582,6 +595,7 @@ export class DungeonScene extends Phaser.Scene {
 
     this.spawnRoomEnemies(room);
     this.setPhase('player_turn');
+    this.renderExplorationView(0, 0, this.time.now, 0);
     this.showRoomBanner(
       room.isBossRoom
         ? `ANDAR ${room.floor} — GUARDIÃO DA SALA!`
@@ -721,169 +735,24 @@ export class DungeonScene extends Phaser.Scene {
   // Cenário, inimigos e efeitos visuais
   // ---------------------------------------------------------------------------
 
-  private renderExplorationView(offsetX = 0, offsetY = 0): void {
-    if (!this.corridorGraphics) {
-      this.corridorGraphics = this.add.graphics().setDepth(1);
-    }
-    const g = this.corridorGraphics;
-    g.clear();
-
-    // Fundo escuro da masmorra
-    g.fillStyle(0x0b0814, 1);
-    g.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-
+  private renderExplorationView(
+    offsetX = 0,
+    offsetY = 0,
+    timeMs = this.time.now,
+    stepProgress = 0,
+  ): void {
+    if (!this.biomeRenderer) return;
     const slices = this.dungeonMap.getVisibleSlice(3);
-
-    // Retângulos de perspectiva para cada profundidade (d = 0..4)
-    const frames = [
-      { l: 0 + offsetX, r: GAME_WIDTH + offsetX, t: 0 + offsetY, b: GAME_HEIGHT + offsetY },
-      { l: 170 + offsetX * 0.75, r: GAME_WIDTH - 170 + offsetX * 0.75, t: 74 + offsetY * 0.75, b: GAME_HEIGHT - 120 + offsetY * 0.75 },
-      { l: 330 + offsetX * 0.5, r: GAME_WIDTH - 330 + offsetX * 0.5, t: 148 + offsetY * 0.5, b: GAME_HEIGHT - 230 + offsetY * 0.5 },
-      { l: 455 + offsetX * 0.3, r: GAME_WIDTH - 455 + offsetX * 0.3, t: 205 + offsetY * 0.3, b: GAME_HEIGHT - 310 + offsetY * 0.3 },
-      { l: 535 + offsetX * 0.15, r: GAME_WIDTH - 535 + offsetX * 0.15, t: 242 + offsetY * 0.15, b: GAME_HEIGHT - 365 + offsetY * 0.15 },
-    ];
-
-    const ceilColors = [0x171126, 0x130e20, 0x0f0b1a, 0x0b0814];
-    const floorColors = [0x221a36, 0x1c152d, 0x161024, 0x100c1b];
-    const wallColors = [0x33274e, 0x291f40, 0x201833, 0x171126];
-    const trimColors = [0x584374, 0x45355e, 0x34284a, 0x251c36];
-
-    const fillQuad = (
-      x1: number,
-      y1: number,
-      x2: number,
-      y2: number,
-      x3: number,
-      y3: number,
-      x4: number,
-      y4: number,
-    ) => {
-      g.beginPath();
-      g.moveTo(x1, y1);
-      g.lineTo(x2, y2);
-      g.lineTo(x3, y3);
-      g.lineTo(x4, y4);
-      g.closePath();
-      g.fillPath();
-    };
-
-    // Desenha do fundo para a frente
-    for (let i = slices.length - 1; i >= 0; i--) {
-      const slice = slices[i];
-      const f0 = frames[i];
-      const f1 = frames[i + 1] ?? frames[frames.length - 1];
-
-      if (slice.isWall) {
-        // Parede frontal fechando o corredor nesta profundidade
-        const w = f0.r - f0.l;
-        const h = f0.b - f0.t;
-        g.fillStyle(wallColors[i] ?? 0x171126, 1);
-        g.fillRect(f0.l, f0.t, w, h);
-
-        // Tijolos sutis na parede frontal
-        g.fillStyle(trimColors[i] ?? 0x251c36, 0.35);
-        const rows = 4;
-        const rowH = h / rows;
-        for (let r = 0; r < rows; r++) {
-          g.fillRect(f0.l, f0.t + r * rowH, w, 2);
-        }
-        g.lineStyle(2, trimColors[i] ?? 0x251c36, 0.7);
-        g.strokeRect(f0.l, f0.t, w, h);
-        continue;
-      }
-
-      // Teto (trapézio)
-      g.fillStyle(ceilColors[i] ?? 0x0b0814, 1);
-      fillQuad(f0.l, f0.t, f0.r, f0.t, f1.r, f1.t, f1.l, f1.t);
-
-      // Chão (trapézio)
-      g.fillStyle(floorColors[i] ?? 0x100c1b, 1);
-      fillQuad(f1.l, f1.b, f1.r, f1.b, f0.r, f0.b, f0.l, f0.b);
-
-      // Junta de lajota no chão
-      g.lineStyle(2, 0x0b0814, 0.5);
-      g.lineBetween(f1.l, f1.b, f1.r, f1.b);
-
-      // Parede esquerda ou abertura de corredor
-      if (slice.leftWall) {
-        g.fillStyle(wallColors[i] ?? 0x171126, 1);
-        fillQuad(f0.l, f0.t, f1.l, f1.t, f1.l, f1.b, f0.l, f0.b);
-        g.lineStyle(2, trimColors[i] ?? 0x251c36, 0.65);
-        g.lineBetween(f1.l, f1.t, f1.l, f1.b);
-      } else {
-        // Abertura lateral esquerda (corredor escuro + pilar)
-        g.fillStyle(0x0c0815, 1);
-        g.fillRect(f0.l, f1.t, f1.l - f0.l, f1.b - f1.t);
-        g.fillStyle(trimColors[i] ?? 0x251c36, 0.9);
-        g.fillRect(f1.l - 10, f1.t, 10, f1.b - f1.t);
-      }
-
-      // Parede direita ou abertura de corredor
-      if (slice.rightWall) {
-        g.fillStyle(wallColors[i] ?? 0x171126, 1);
-        fillQuad(f1.r, f1.t, f0.r, f0.t, f0.r, f0.b, f1.r, f1.b);
-        g.lineStyle(2, trimColors[i] ?? 0x251c36, 0.65);
-        g.lineBetween(f1.r, f1.t, f1.r, f1.b);
-      } else {
-        // Abertura lateral direita
-        g.fillStyle(0x0c0815, 1);
-        g.fillRect(f1.r, f1.t, f0.r - f1.r, f1.b - f1.t);
-        g.fillStyle(trimColors[i] ?? 0x251c36, 0.9);
-        g.fillRect(f1.r, f1.t, 10, f1.b - f1.t);
-      }
-
-      // Tocha na parede esquerda na profundidade 1
-      if (i === 1 && slice.leftWall) {
-        const tx = Math.round((f0.l + f1.l) / 2);
-        const ty = Math.round((f0.t + f0.b) * 0.44);
-        g.fillStyle(0xff9466, 0.18);
-        g.fillCircle(tx, ty - 6, 36);
-        g.fillStyle(0x6b4423, 1);
-        g.fillRect(tx - 4, ty, 8, 20);
-        g.fillStyle(0xf8cd72, 1);
-        g.fillRect(tx - 5, ty - 10, 10, 10);
-      }
-
-      // Silhueta / indicador de conteúdo à distância (d > 0)
-      if (i > 0) {
-        const cx = Math.round((f1.l + f1.r) / 2);
-        const cy = Math.round(f1.b - (f1.b - f1.t) * 0.28);
-        const scale = 1 / (i + 0.35);
-
-        if (slice.cellType === 'encounter' || slice.cellType === 'boss') {
-          const isBoss = slice.cellType === 'boss';
-          const bodyColor = isBoss ? 0x7f1d1d : 0x3b1f47;
-          const eyeColor = isBoss ? 0xffd54f : 0xf87171;
-          const r = Math.round((isBoss ? 44 : 32) * scale);
-          g.fillStyle(bodyColor, 0.92);
-          g.fillCircle(cx, cy - r * 0.6, r);
-          g.fillStyle(eyeColor, 1);
-          g.fillCircle(cx - r * 0.32, cy - r * 0.7, Math.max(2, Math.round(4 * scale)));
-          g.fillCircle(cx + r * 0.32, cy - r * 0.7, Math.max(2, Math.round(4 * scale)));
-        } else if (slice.cellType === 'shrine') {
-          const s = Math.round(28 * scale);
-          g.fillStyle(0x22c55e, 0.25);
-          g.fillCircle(cx, cy - s * 0.5, s * 1.4);
-          g.fillStyle(0x4ade80, 0.95);
-          g.fillRect(cx - Math.round(s * 0.4), cy - s, Math.round(s * 0.8), s);
-        } else if (slice.cellType === 'chest') {
-          const w = Math.round(42 * scale);
-          const h = Math.round(28 * scale);
-          g.fillStyle(0x78350f, 1);
-          g.fillRect(cx - w / 2, cy - h, w, h);
-          g.lineStyle(2, 0xfbbf24, 1);
-          g.strokeRect(cx - w / 2, cy - h, w, h);
-        }
-      }
-    }
-
-    // Se o corredor terminou sem parede frontal (profundidade máxima), escurece o fundo
-    const last = slices[slices.length - 1];
-    if (last && !last.isWall) {
-      const fEnd = frames[slices.length] ?? frames[frames.length - 1];
-      g.fillStyle(0x07050d, 1);
-      g.fillRect(fEnd.l, fEnd.t, fEnd.r - fEnd.l, fEnd.b - fEnd.t);
-    }
+    const currentCell = slices[0]?.cellType ?? 'floor';
+    const biomeId = resolveActiveBiome(this.currentFloor, currentCell);
+    const phase = this.gameState.getSnapshot().turnPhase;
+    this.biomeRenderer.render(biomeId, slices, {
+      mode: phase === 'exploring' ? 'exploring' : 'combat',
+      offsetX,
+      offsetY,
+      stepProgress,
+      timeMs,
+    });
   }
 
   private createFirstPersonStaff(): void {

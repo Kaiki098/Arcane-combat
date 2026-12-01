@@ -13,6 +13,8 @@ export interface VisibleSlice {
   isWall: boolean;
   leftWall: boolean;
   rightWall: boolean;
+  leftAheadWall: boolean;
+  rightAheadWall: boolean;
   cellType: DungeonCellType;
 }
 
@@ -304,12 +306,21 @@ export class DungeonMapSystem {
       const leftWall = !this.inBounds(lx, ly) || this.cells[ly][lx] === 'wall';
       const rightWall = !this.inBounds(rx, ry) || this.cells[ry][rx] === 'wall';
 
+      const lax = lx + forward.dx;
+      const lay = ly + forward.dy;
+      const rax = rx + forward.dx;
+      const ray = ry + forward.dy;
+      const leftAheadWall = !this.inBounds(lax, lay) || this.cells[lay][lax] === 'wall';
+      const rightAheadWall = !this.inBounds(rax, ray) || this.cells[ray][rax] === 'wall';
+
       slices.push({
         depth,
         inBounds,
         isWall,
         leftWall,
         rightWall,
+        leftAheadWall,
+        rightAheadWall,
         cellType,
       });
 

@@ -24,4 +24,26 @@ describe('DungeonSystem', () => {
     expect(floor2Room1.floor).toBe(2);
     expect(floor2Room1.roomNumber).toBe(1);
   });
+
+  it('gera criaturas e bosses temáticos correspondentes a cada bioma', () => {
+    const dungeon = new DungeonSystem();
+
+    const floor1Boss = dungeon.createRoomSpec(1, 4, true, () => 0.1);
+    expect(floor1Boss.enemies[0].archetype.name).toBe('Dona Mandrágora');
+    expect(floor1Boss.enemies[0].archetype.spriteKey).toBe('creature-dona-mandragora');
+
+    const floor2Boss = dungeon.createRoomSpec(2, 4, true, () => 0.1);
+    expect(floor2Boss.enemies[0].archetype.name).toBe('Chef Borbulhão');
+    expect(floor2Boss.enemies[0].archetype.spriteKey).toBe('creature-chef-borbulhao');
+
+    const floor3Boss = dungeon.createRoomSpec(3, 4, true, () => 0.1);
+    expect(floor3Boss.enemies[0].archetype.name).toBe('Arquivista Trovejante');
+    expect(floor3Boss.enemies[0].archetype.spriteKey).toBe('creature-arquivista-trovejante');
+
+    const floor1Common = dungeon.createRoomSpec(1, 1, false, () => 0.1);
+    expect(floor1Common.enemies.map((e) => e.archetype.name)).toEqual([
+      'Broto briguento',
+      'Cogumelo pipoca',
+    ]);
+  });
 });
