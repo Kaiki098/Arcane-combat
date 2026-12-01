@@ -159,4 +159,56 @@ describe('DungeonMapSystem', () => {
     expect(map.moveBackward(dungeon, () => 0.5).outcome).toBe('moved');
     expect(map.getPosition().y).toBe(7);
   });
+
+  it('mantém permanência espacial absoluta das paredes ao virar 90°, desvirar e virar 180°', () => {
+    const map = new DungeonMapSystem();
+    const dungeon = new DungeonSystem();
+    map.generateFloor(1, createSeededRng(42));
+
+    // Garante marcos únicos no andar inteiro
+    const faces = Array.from(map.getAllWallFaces().values());
+    expect(faces.filter((f) => f.variant === 'landmark_portals')).toHaveLength(1);
+    expect(faces.filter((f) => f.variant === 'landmark_boss')).toHaveLength(1);
+
+    const northSlices = map.getVisibleSlice(3);
+    const leftAtStart = northSlices[0].leftFace;
+    const rightAtStart = northSlices[0].rightFace;
+    expect(leftAtStart).not.toBeNull();
+    expect(rightAtStart).not.toBeNull();
+
+    // Vira 90° à esquerda (Oeste): a antiga parede esquerda vira exatamente a parede frontal
+    map.turnLeft();
+    const westSlices = map.getVisibleSlice(3);
+    expect(westSlices[1].isWall).toBe(true);
+    expect(westSlices[1].frontFace).toEqual(leftAtStart);
+
+    // Desvira 90° à direita (Norte): a parede esquerda permanece idêntica
+    map.turnRight();
+    const northAgain = map.getVisibleSlice(3);
+    expect(northAgain[0].leftFace).toEqual(leftAtStart);
+    expect(northAgain[0].rightFace).toEqual(rightAtStart);
+
+    // Vira 90° à direita (Leste): a antiga parede direita vira exatamente a parede frontal
+    map.turnRight();
+    const eastSlices = map.getVisibleSlice(3);
+    expect(eastSlices[1].isWall).toBe(true);
+    expect(eastSlices[1].frontFace).toEqual(rightAtStart);
+
+    // Vira mais 90° à direita (Sul): encara o marco único dos 3 portais atrás do início
+    map.turnRight();
+    const southSlices = map.getVisibleSlice(3);
+    expect(southSlices[1].isWall).toBe(true);
+    expect(southSlices[1].frontFace?.variant).toBe('landmark_portals');
+    expect(southSlices[1].frontFace?.biome).toBe('portal_gallery');
+
+    // Volta para Norte, avança 1 passo para o bioma e vira 180°: o vestíbulo start continua portal_gallery
+    map.turnRight();
+    map.turnRight();
+    expect(map.moveForward(dungeon, () => 0.5).outcome).toBe('moved');
+    map.turnRight();
+    map.turnRight();
+    const lookingBack = map.getVisibleSlice(3);
+    expect(lookingBack[1].cellBiome).toBe('portal_gallery');
+    expect(lookingBack[2].frontFace?.variant).toBe('landmark_portals');
+  });
 });

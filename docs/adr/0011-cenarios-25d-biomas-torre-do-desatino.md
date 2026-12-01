@@ -13,10 +13,11 @@ Com a exploração em grid 2.5D implementada, todos os andares compartilhavam o 
 1. **Configuração Pura de Biomas (`src/config/biomes.ts`):**
    - Definir os 4 biomas (`greenhouse`, `portal_gallery`, `forge`, `library`) com paletas extraídas dos designs conceituais e mapeamento cíclico por andar (`1: Estufa Fosforescente`, `2: Forja Efervescente`, `3: Biblioteca Tempestuosa`, ciclando em `4+`).
    - Utilizar a **Galeria dos Portais (`portal_gallery`)** na célula inicial (`start`) de cada andar como ponto de partida e transição visual.
-2. **Renderizador Híbrido 3D/2.5D (`src/game/renderers/BiomeRenderer.ts`):**
-   - **Modo `'exploring'` (Paredes e Corredores 3D Reais):** Projeta o frustum `VisibleSlice` (`d = 0..3`) com paredes laterais trapezoidais temáticas por bioma, corredores laterais recuados (`leftAheadWall` / `rightAheadWall`), pilares de quina, paredes frontais sólidas na profundidade exata, piso em perspectiva com dolly-in suave ao caminhar e a arte oficial do Figma enquadrada no fundo aberto.
+2. **Pré-geração de Faces de Parede (`DungeonMapSystem`) + Renderizador Unificado (`BiomeRenderer`):**
+   - **Faces Imutáveis no Mundo (`WallFaceSpec`):** Ao gerar cada andar, `DungeonMapSystem.generateFloor()` pré-calcula e congela o estilo (`plain`, `lantern`, `detail_a`, `detail_b`, além dos marcos únicos `landmark_portals` atrás do `start` e `landmark_boss` atrás do Guardião), bioma e `seed` de cada face exposta `"(x, y, face)"`.
+   - **Modo `'exploring'` (Renderizador Unificado `drawWallFace`):** Paredes frontais, laterais esquerdas, laterais direitas e paredes ao fundo de aberturas laterais são desenhadas pela mesma função UV sobre `WallQuad`, garantindo **permanência espacial absoluta em 360°** (virar 90°/180° e desvirar exibe sempre a mesma parede física).
    - **Modo `'combat'` (Arena Oficial do Figma):** Abre para os 4 cenários limpos (`1504×680`, `public/assets/biomes/*.png`) exportados do Figma (`#13:34`, `#13:92217`, `#13:119751`, `#13:157876`) atrás dos sprites das criaturas (`DungeonEnemy`) ancorados com sombra de contato em pixels.
-   - **Camada Ambiental Viva (`depth = 18`):** Esporos na Estufa, pulso nos 3 portais na Galeria, bolhas do caldeirão na Forja e brilho tempestuoso/partículas na Biblioteca.
+   - **Camada Ambiental Viva (`depth = 18`):** Esporos na Estufa, bolhas na Forja e partículas mágicas na Biblioteca.
 3. **Testes e HUD:**
    - Exibir o nome do bioma no banner de andar e no `HudManager`.
    - Cobrir o mapeamento de andares/células e integridade das paletas em `tests/config/biomes.test.ts`.

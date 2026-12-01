@@ -1,3 +1,5 @@
+import { getBiomeForFloor } from '../config/biomes';
+import type { BiomeId } from '../config/biomes';
 import type {
   CardinalDirection,
   DungeonCellType,
@@ -6,6 +8,22 @@ import type {
 import type { DungeonRoom, DungeonSystem } from './DungeonSystem';
 
 export const DUNGEON_GRID_SIZE = 9;
+
+export type WallVariant =
+  | 'plain'
+  | 'lantern'
+  | 'detail_a'
+  | 'detail_b'
+  | 'landmark_portals'
+  | 'landmark_boss';
+
+/** Aparência imutável de uma face específica de parede no mundo ("x,y,face"). */
+export interface WallFaceSpec {
+  id: string;
+  biome: BiomeId;
+  variant: WallVariant;
+  seed: number;
+}
 
 export interface VisibleSlice {
   depth: number;
@@ -16,6 +34,18 @@ export interface VisibleSlice {
   leftAheadWall: boolean;
   rightAheadWall: boolean;
   cellType: DungeonCellType;
+  /** Bioma físico desta célula (ex.: vestíbulo start = portal_gallery, restante = bioma do andar) */
+  cellBiome: BiomeId;
+  /** Face exata da parede frontal quando isWall === true */
+  frontFace: WallFaceSpec | null;
+  /** Face exata da parede esquerda quando leftWall === true */
+  leftFace: WallFaceSpec | null;
+  /** Face exata da parede direita quando rightWall === true */
+  rightFace: WallFaceSpec | null;
+  /** Face exata visível ao fundo de uma abertura lateral esquerda */
+  leftOpeningBackFace: WallFaceSpec | null;
+  /** Face exata visível ao fundo de uma abertura lateral direita */
+  rightOpeningBackFace: WallFaceSpec | null;
 }
 
 export type MoveOutcome =
@@ -44,14 +74,24 @@ const DIRECTION_DELTA: Record<CardinalDirection, { dx: number; dy: number }> = {
   west: { dx: -1, dy: 0 },
 };
 
+function oppositeDirection(dir: CardinalDirection): CardinalDirection {
+  const idx = DIRECTION_ORDER.indexOf(dir);
+  return DIRECTION_ORDER[(idx + 2) % 4];
+}
+
 function createEmptyGrid<T>(size: number, fill: T): T[][] {
   return Array.from({ length: size }, () => Array.from({ length: size }, () => fill));
+}
+
+function wallFaceKey(x: number, y: number, face: CardinalDirection): string {
+  return `${x},${y},${face}`;
 }
 
 export class DungeonMapSystem {
   private readonly size = DUNGEON_GRID_SIZE;
   private cells: DungeonCellType[][] = createEmptyGrid(this.size, 'wall');
   private explored: boolean[][] = createEmptyGrid(this.size, false);
+  private wallFaces = new Map<string, WallFaceSpec>();
   private playerX = 4;
   private playerY = 7;
   private direction: CardinalDirection = 'north';
@@ -63,6 +103,7 @@ export class DungeonMapSystem {
     this.roomsClearedInFloor = 0;
     this.cells = createEmptyGrid(this.size, 'wall');
     this.explored = createEmptyGrid(this.size, false);
+    this.wallFaces.clear();
 
     // Espinha dorsal controlada do sul (y=7) ao norte (y=1) com curvas suaves
     let curX = 4;
@@ -77,7 +118,7 @@ export class DungeonMapSystem {
     for (let y = 6; y >= 1; y--) {
       const roll = randomFn();
       let nextX = curX;
-      if (y > 1 && y < 7) {
+      if (y > 1 && y < 6) {
         if (roll < 0.32 && curX > 2) {
           nextX = curX - 1;
         } else if (roll > 0.68 && curX < 6) {
@@ -85,9 +126,9 @@ export class DungeonMapSystem {
         }
       }
 
-      // Se houve deslocamento lateral, escava a conexão horizontal primeiro
       if (nextX !== curX) {
-        this.cells[y + 1][nextX] = this.cells[y + 1][nextX] === 'wall' ? 'floor' : this.cells[y + 1][nextX];
+        this.cells[y + 1][nextX] =
+          this.cells[y + 1][nextX] === 'wall' ? 'floor' : this.cells[y + 1][nextX];
       }
 
       curX = nextX;
@@ -111,7 +152,69 @@ export class DungeonMapSystem {
       this.carveSideBranch(6, spineByY.get(6) ?? 4, randomFn() < 0.5 ? -1 : 1, 'chest', randomFn);
     }
 
+    // Pré-gera todas as faces de parede expostas para permanência espacial 100% consistente
+    this.pregenerateWallFaces(bossX, randomFn);
     this.revealAroundPlayer();
+  }
+
+  private pregenerateWallFaces(bossX: number, randomFn: () => number): void {
+    const floorBiome = getBiomeForFloor(this.floor);
+
+    for (let y = 0; y < this.size; y++) {
+      for (let x = 0; x < this.size; x++) {
+        if (this.cells[y][x] !== 'wall') continue;
+
+        for (let faceIdx = 0; faceIdx < DIRECTION_ORDER.length; faceIdx++) {
+          const face = DIRECTION_ORDER[faceIdx];
+          const delta = DIRECTION_DELTA[face];
+          const nx = x + delta.dx;
+          const ny = y + delta.dy;
+
+          if (!this.inBounds(nx, ny) || this.cells[ny][nx] === 'wall') continue;
+
+          const id = wallFaceKey(x, y, face);
+          const neighborCell = this.cells[ny][nx];
+          const biome: BiomeId = neighborCell === 'start' ? 'portal_gallery' : floorBiome;
+          const seed = ((x * 73 + y * 151 + faceIdx * 37 + this.floor * 29) & 0x7fffffff) % 1000;
+
+          let variant: WallVariant;
+          if (neighborCell === 'start' && face === 'north') {
+            // Parede sul atrás do início: marco único dos 3 portais da Galeria
+            variant = 'landmark_portals';
+          } else if (nx === bossX && ny === 1 && face === 'south') {
+            // Parede norte atrás do Guardião: marco único do bioma (caldeirão, vitral, portal)
+            variant = 'landmark_boss';
+          } else {
+            const roll = randomFn();
+            if (roll < 0.34) {
+              variant = 'plain';
+            } else if (roll < 0.58) {
+              variant = 'lantern';
+            } else if (roll < 0.8) {
+              variant = 'detail_a';
+            } else {
+              variant = 'detail_b';
+            }
+          }
+
+          this.wallFaces.set(id, { id, biome, variant, seed });
+        }
+      }
+    }
+  }
+
+  private getWallFace(x: number, y: number, face: CardinalDirection): WallFaceSpec {
+    const id = wallFaceKey(x, y, face);
+    const existing = this.wallFaces.get(id);
+    if (existing) return existing;
+
+    // Fallback determinístico caso esteja fora dos limites do grid
+    return {
+      id,
+      biome: getBiomeForFloor(this.floor),
+      variant: 'plain',
+      seed: Math.abs(x * 31 + y * 17) % 1000,
+    };
   }
 
   private carveSideBranch(
@@ -149,6 +252,11 @@ export class DungeonMapSystem {
     return this.roomsClearedInFloor;
   }
 
+  /** Retorna todas as faces de parede pré-geradas do andar atual (útil para testes). */
+  public getAllWallFaces(): ReadonlyMap<string, WallFaceSpec> {
+    return this.wallFaces;
+  }
+
   public turnLeft(): MoveResult {
     const idx = DIRECTION_ORDER.indexOf(this.direction);
     this.direction = DIRECTION_ORDER[(idx + 3) % 4];
@@ -184,8 +292,7 @@ export class DungeonMapSystem {
     dungeonSystem: DungeonSystem,
     randomFn: () => number = Math.random,
   ): MoveResult {
-    const idx = DIRECTION_ORDER.indexOf(this.direction);
-    const back = DIRECTION_ORDER[(idx + 2) % 4];
+    const back = oppositeDirection(this.direction);
     return this.stepInDirection(back, dungeonSystem, randomFn);
   }
 
@@ -232,9 +339,7 @@ export class DungeonMapSystem {
     const cell = this.cells[ny][nx];
     if (cell === 'encounter' || cell === 'boss') {
       const isBoss = cell === 'boss';
-      const roomNumber = isBoss
-        ? 4
-        : Math.min(3, this.roomsClearedInFloor + 1);
+      const roomNumber = isBoss ? 4 : Math.min(3, this.roomsClearedInFloor + 1);
       const room = dungeonSystem.createRoomSpec(this.floor, roomNumber, isBoss, randomFn);
       return {
         outcome: isBoss ? 'boss' : 'encounter',
@@ -282,13 +387,19 @@ export class DungeonMapSystem {
   }
 
   /**
-   * Retorna fatias visuais à frente do jogador para renderização 2.5D.
+   * Retorna fatias visuais à frente do jogador com as faces exatas pré-geradas no mundo.
    */
   public getVisibleSlice(maxDepth = 3): VisibleSlice[] {
-    const forward = DIRECTION_DELTA[this.direction];
-    const dirIdx = DIRECTION_ORDER.indexOf(this.direction);
-    const leftDir = DIRECTION_DELTA[DIRECTION_ORDER[(dirIdx + 3) % 4]];
-    const rightDir = DIRECTION_DELTA[DIRECTION_ORDER[(dirIdx + 1) % 4]];
+    const forwardDir = this.direction;
+    const backDir = oppositeDirection(forwardDir);
+    const dirIdx = DIRECTION_ORDER.indexOf(forwardDir);
+    const leftCardinal = DIRECTION_ORDER[(dirIdx + 3) % 4];
+    const rightCardinal = DIRECTION_ORDER[(dirIdx + 1) % 4];
+
+    const forward = DIRECTION_DELTA[forwardDir];
+    const leftDir = DIRECTION_DELTA[leftCardinal];
+    const rightDir = DIRECTION_DELTA[rightCardinal];
+    const floorBiome = getBiomeForFloor(this.floor);
 
     const slices: VisibleSlice[] = [];
     for (let depth = 0; depth <= maxDepth; depth++) {
@@ -313,6 +424,14 @@ export class DungeonMapSystem {
       const leftAheadWall = !this.inBounds(lax, lay) || this.cells[lay][lax] === 'wall';
       const rightAheadWall = !this.inBounds(rax, ray) || this.cells[ray][rax] === 'wall';
 
+      const frontFace = isWall ? this.getWallFace(cx, cy, backDir) : null;
+      const leftFace = !isWall && leftWall ? this.getWallFace(lx, ly, rightCardinal) : null;
+      const rightFace = !isWall && rightWall ? this.getWallFace(rx, ry, leftCardinal) : null;
+      const leftOpeningBackFace =
+        !isWall && !leftWall && leftAheadWall ? this.getWallFace(lax, lay, backDir) : null;
+      const rightOpeningBackFace =
+        !isWall && !rightWall && rightAheadWall ? this.getWallFace(rax, ray, backDir) : null;
+
       slices.push({
         depth,
         inBounds,
@@ -322,6 +441,12 @@ export class DungeonMapSystem {
         leftAheadWall,
         rightAheadWall,
         cellType,
+        cellBiome: cellType === 'start' ? 'portal_gallery' : floorBiome,
+        frontFace,
+        leftFace,
+        rightFace,
+        leftOpeningBackFace,
+        rightOpeningBackFace,
       });
 
       if (isWall) break;
@@ -342,13 +467,11 @@ export class DungeonMapSystem {
     };
   }
 
-  /** Retorna cópia completa do grid (útil para testes de conectividade). */
   public getRawGrid(): DungeonCellType[][] {
     return this.cells.map((row) => [...row]);
   }
 
   private revealAroundPlayer(): void {
-    // Revela célula atual, vizinhas ortogonais e 2 passos à frente na linha de visão
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const rx = this.playerX + dx;
