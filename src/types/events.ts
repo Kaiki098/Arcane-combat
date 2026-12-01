@@ -1,5 +1,5 @@
 import type { RewardCard } from '../systems/ProgressionSystem';
-import type { GameStateSnapshot } from './game';
+import type { ExploreAction, GameStateSnapshot } from './game';
 import type { CameraStatusEvent, RecognizedGesture, VisionSnapshot } from './vision';
 
 export interface RewardOfferEvent {
@@ -21,6 +21,7 @@ export interface AppEventMap {
   'profile:changed': undefined;
   'reward:offer': RewardOfferEvent;
   'reward:chosen': RewardCard;
+  'explore:action': ExploreAction;
 }
 
 export type AppEventName = keyof AppEventMap;

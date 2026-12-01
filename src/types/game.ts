@@ -62,7 +62,36 @@ export interface DamageResult {
   statusEffect: StatusEffect | null;
 }
 
-export type TurnPhase = 'player_turn' | 'enemy_turn' | 'advancing' | 'reward';
+export type TurnPhase = 'exploring' | 'player_turn' | 'enemy_turn' | 'advancing' | 'reward';
+
+export type CardinalDirection = 'north' | 'east' | 'south' | 'west';
+
+export type DungeonCellType =
+  | 'wall'
+  | 'floor'
+  | 'start'
+  | 'encounter'
+  | 'shrine'
+  | 'chest'
+  | 'boss';
+
+export type ExploreAction =
+  | 'forward'
+  | 'backward'
+  | 'turn_left'
+  | 'turn_right'
+  | 'strafe_left'
+  | 'strafe_right';
+
+export interface DungeonMinimapSnapshot {
+  width: number;
+  height: number;
+  playerX: number;
+  playerY: number;
+  direction: CardinalDirection;
+  cells: DungeonCellType[][];
+  explored: boolean[][];
+}
 
 export interface TempoInfo {
   elapsedMs: number;
@@ -94,5 +123,6 @@ export interface GameStateSnapshot {
   unlockedSeals: SpellElement[];
   tempo: TempoInfo | null;
   lastCast: LastCastInfo | null;
+  minimap: DungeonMinimapSnapshot | null;
   isGameOver: boolean;
 }

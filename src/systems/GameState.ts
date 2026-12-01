@@ -1,6 +1,7 @@
 import { PLAYER_CONFIG, TURN_CONFIG } from '../config/constants';
 import { DUNGEON_CONFIG } from './DungeonSystem';
 import type {
+  DungeonMinimapSnapshot,
   GameStateSnapshot,
   LastCastInfo,
   SpellElement,
@@ -16,7 +17,7 @@ export class GameState {
   private floor = 1;
   private roomNumber = 1;
   private enemiesDefeated = 0;
-  private turnPhase: TurnPhase = 'player_turn';
+  private turnPhase: TurnPhase = 'exploring';
   private chargesRemaining: number = TURN_CONFIG.BASE_CHARGES;
   private maxCharges: number = TURN_CONFIG.BASE_CHARGES;
   private activeGesture: RecognizedGesture = 'none';
@@ -24,6 +25,7 @@ export class GameState {
   private unlockedSeals: SpellElement[] = ['fire'];
   private tempo: TempoInfo | null = null;
   private lastCast: LastCastInfo | null = null;
+  private minimap: DungeonMinimapSnapshot | null = null;
   private isGameOver = false;
 
   public reset(): void {
@@ -33,7 +35,7 @@ export class GameState {
     this.floor = 1;
     this.roomNumber = 1;
     this.enemiesDefeated = 0;
-    this.turnPhase = 'player_turn';
+    this.turnPhase = 'exploring';
     this.maxCharges = TURN_CONFIG.BASE_CHARGES;
     this.chargesRemaining = this.maxCharges;
     this.activeGesture = 'none';
@@ -41,6 +43,7 @@ export class GameState {
     this.unlockedSeals = ['fire'];
     this.tempo = null;
     this.lastCast = null;
+    this.minimap = null;
     this.isGameOver = false;
   }
 
@@ -68,6 +71,16 @@ export class GameState {
 
   public setLastCast(info: LastCastInfo | null): void {
     this.lastCast = info ? { ...info } : null;
+  }
+
+  public setMinimap(minimap: DungeonMinimapSnapshot | null): void {
+    this.minimap = minimap
+      ? {
+          ...minimap,
+          cells: minimap.cells.map((row) => [...row]),
+          explored: minimap.explored.map((row) => [...row]),
+        }
+      : null;
   }
 
   public getChargesRemaining(): number {
@@ -141,6 +154,13 @@ export class GameState {
       unlockedSeals: [...this.unlockedSeals],
       tempo: this.tempo ? { ...this.tempo } : null,
       lastCast: this.lastCast ? { ...this.lastCast } : null,
+      minimap: this.minimap
+        ? {
+            ...this.minimap,
+            cells: this.minimap.cells.map((row) => [...row]),
+            explored: this.minimap.explored.map((row) => [...row]),
+          }
+        : null,
       isGameOver: this.isGameOver,
     };
   }

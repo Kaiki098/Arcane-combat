@@ -28,3 +28,5 @@ Este documento organiza a evolução do **Arcane Combat**, separando o que já c
    - Essências arcanas acumuladas para desbloquear melhorias permanentes ou personagens iniciais diferentes.
 4. **Calibração Assistida da Webcam:**
    - Tela opcional de calibração rápida para ajustar limiares do polegar (`🤙`) conforme a iluminação e câmera do usuário.
+5. **Exploração em Grid (Blobber 1ª Pessoa — [ADR 0010](./adr/0010-exploracao-em-grid-blobber.md)):**
+   - Mapa 2D por andar com corredores, bifurcações, baús/altares e Guardião; navegação passo a passo em 90°, *head bobbing*, *bump-to-combat* e minimapa no HUD.

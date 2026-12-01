@@ -994,14 +994,14 @@ body.in-sanctuary .grimoire-toggle {
 
 body.in-combat #app {
   display: grid;
-  grid-template-columns: 1fr clamp(296px, 23.5vw, 336px);
+  grid-template-columns: clamp(168px, 14.5vw, 210px) 1fr clamp(296px, 23.5vw, 336px);
   grid-template-rows: auto auto 1fr auto auto;
   grid-template-areas:
-    "topbar topbar"
-    "status webcam"
-    "arena  webcam"
-    "craft  craft"
-    "footer footer";
+    "topbar topbar topbar"
+    "status status webcam"
+    "map    arena  webcam"
+    "craft  craft  craft"
+    "footer footer footer";
   gap: clamp(10px, 1.4vh, 16px) clamp(16px, 2vw, 28px);
   padding: clamp(12px, 1.8vh, 20px) clamp(20px, 2.6vw, 36px);
 }
@@ -2516,4 +2516,107 @@ body.in-sanctuary .grimoire-toggle {
   .prog-challenges {
     grid-template-columns: 1fr;
   }
+}
+
+/* --- Exploração em Grid & Minimapa --- */
+body.in-combat .hud-map-panel {
+  grid-area: map;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 12px;
+  align-self: start;
+}
+
+.hud-minimap {
+  width: 100%;
+  max-width: 156px;
+  aspect-ratio: 1;
+  border: 2px solid var(--border-gold);
+  background: #090711;
+  image-rendering: pixelated;
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.65);
+}
+
+.map-legend {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(201, 162, 75, 0.22);
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.map-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.legend-dot.player {
+  background: #fef08a;
+  clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+}
+
+.legend-dot.monster {
+  background: #f97316;
+  border-radius: 50%;
+}
+
+.legend-dot.boss {
+  background: #ef4444;
+  border: 1.5px solid #ffd54f;
+}
+
+.legend-dot.item {
+  background: #4ade80;
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.7);
+}
+
+.explore-controls {
+  position: fixed;
+  left: 50%;
+  bottom: 132px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 28;
+  pointer-events: auto;
+}
+
+.explore-controls.hidden {
+  display: none;
+}
+
+.explore-btn {
+  width: 44px;
+  height: 44px;
+  border: 2px solid var(--border-gold);
+  background: rgba(15, 11, 26, 0.88);
+  color: var(--text-parchment);
+  font-family: "Pixelify Sans", monospace;
+  font-size: 1.25rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+
+.explore-btn:hover {
+  background: rgba(51, 39, 78, 0.95);
+  transform: translateY(-2px);
+}
+
+.explore-btn:active {
+  transform: translateY(0);
 }

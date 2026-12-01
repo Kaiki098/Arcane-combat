@@ -123,7 +123,7 @@ describe('GameState', () => {
     expect(snap.maxCharges).toBe(TURN_CONFIG.BASE_CHARGES);
     expect(snap.chargesRemaining).toBe(TURN_CONFIG.BASE_CHARGES);
     expect(snap.unlockedSeals).toEqual(['fire']);
-    expect(snap.turnPhase).toBe('player_turn');
+    expect(snap.turnPhase).toBe('exploring');
     expect(snap.isGameOver).toBe(false);
   });
 });

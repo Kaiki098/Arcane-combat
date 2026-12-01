@@ -52,8 +52,17 @@ export class DungeonSystem {
     }
 
     const isBossRoom = this.roomNumber === DUNGEON_CONFIG.ROOMS_PER_FLOOR;
-    const hpScale = 1 + (this.floor - 1) * 0.25;
-    const dmgScale = 1 + (this.floor - 1) * 0.15;
+    return this.createRoomSpec(this.floor, this.roomNumber, isBossRoom, randomFn);
+  }
+
+  public createRoomSpec(
+    floor: number,
+    roomNumber: number,
+    isBossRoom: boolean,
+    randomFn: () => number = Math.random,
+  ): DungeonRoom {
+    const hpScale = 1 + (floor - 1) * 0.25;
+    const dmgScale = 1 + (floor - 1) * 0.15;
 
     if (isBossRoom) {
       const bossElement = this.pickElement(randomFn());
@@ -62,8 +71,8 @@ export class DungeonSystem {
       const minionArch = ENEMY_ARCHETYPES[minionElement];
 
       return {
-        floor: this.floor,
-        roomNumber: this.roomNumber,
+        floor,
+        roomNumber,
         totalRoomsInFloor: DUNGEON_CONFIG.ROOMS_PER_FLOOR,
         isBossRoom: true,
         enemies: [
@@ -87,7 +96,7 @@ export class DungeonSystem {
       };
     }
 
-    const enemyCount = this.roomNumber === 1 && this.floor === 1 ? 2 : randomFn() < 0.45 ? 3 : 2;
+    const enemyCount = roomNumber === 1 && floor === 1 ? 2 : randomFn() < 0.45 ? 3 : 2;
     const enemies: RoomEnemySpec[] = [];
 
     for (let i = 0; i < enemyCount; i++) {
@@ -102,8 +111,8 @@ export class DungeonSystem {
     }
 
     return {
-      floor: this.floor,
-      roomNumber: this.roomNumber,
+      floor,
+      roomNumber,
       totalRoomsInFloor: DUNGEON_CONFIG.ROOMS_PER_FLOOR,
       isBossRoom: false,
       enemies,

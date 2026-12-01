@@ -1,6 +1,11 @@
 import { SEAL_DEFINITIONS, SEAL_ORDER } from '../config/seals';
 import type { EventBus } from '../systems/EventBus';
-import type { GameStateSnapshot, SpellElement } from '../types/game';
+import type {
+  DungeonMinimapSnapshot,
+  ExploreAction,
+  GameStateSnapshot,
+  SpellElement,
+} from '../types/game';
 import type { VisionSnapshot } from '../types/vision';
 
 /** Tempo por selo (ms) a partir do qual a barra de pulso arcano zera. */
@@ -18,6 +23,8 @@ export class HudManager {
   private tempoFillEl!: HTMLDivElement;
   private lastCastEl!: HTMLDivElement;
   private handAlertEl!: HTMLDivElement;
+  private minimapCanvasEl!: HTMLCanvasElement;
+  private exploreControlsEl!: HTMLDivElement;
   private readonly sealSlots = new Map<SpellElement, HTMLDivElement>();
 
   constructor(
@@ -67,8 +74,26 @@ export class HudManager {
         </div>
       </div>
 
+      <aside class="hud-card hud-map-panel" aria-label="Mapa da masmorra">
+        <div class="hud-title">Mapa do Andar</div>
+        <canvas id="hud-minimap" class="hud-minimap" width="144" height="144" title="Mapa do andar"></canvas>
+        <div class="map-legend">
+          <div class="map-legend-item"><span class="legend-dot player"></span><span>Você</span></div>
+          <div class="map-legend-item"><span class="legend-dot monster"></span><span>Monstros</span></div>
+          <div class="map-legend-item"><span class="legend-dot boss"></span><span>Guardião</span></div>
+          <div class="map-legend-item"><span class="legend-dot item"></span><span>Itens / Altar</span></div>
+        </div>
+      </aside>
+
       <div id="hud-hand-alert" class="hand-alert">
         Mão fora de alcance — posicione sua mão diante da webcam
+      </div>
+
+      <div id="hud-explore-controls" class="explore-controls hidden">
+        <button type="button" class="explore-btn" data-explore="turn_left" title="Girar à esquerda (A / ←)">↺</button>
+        <button type="button" class="explore-btn" data-explore="forward" title="Avançar (W / ↑)">↑</button>
+        <button type="button" class="explore-btn" data-explore="turn_right" title="Girar à direita (D / →)">↻</button>
+        <button type="button" class="explore-btn" data-explore="backward" title="Recuar (S / ↓)">↓</button>
       </div>
 
       <div class="hud-bottom">
@@ -81,8 +106,8 @@ export class HudManager {
             <div class="craft-main-row">
               <div id="hud-sequence" class="craft-sequence"></div>
               <div class="craft-copy">
-                <div id="hud-last-cast" class="last-cast">Monte selos e abra a mão para lançar.</div>
-                <div class="craft-subhint">Indicador: Fogo · Mão aberta: lançar · Punho: reiniciar</div>
+                <div id="hud-last-cast" class="last-cast">Use W/A/S/D ou Setas para explorar.</div>
+                <div class="craft-subhint">Exploração: WASD / Setas · Combate: Selos + Mão aberta</div>
                 <div class="tempo-track"><div id="hud-tempo-fill" class="tempo-fill"></div></div>
               </div>
             </div>
@@ -102,6 +127,17 @@ export class HudManager {
     this.tempoFillEl = this.root.querySelector('#hud-tempo-fill') as HTMLDivElement;
     this.lastCastEl = this.root.querySelector('#hud-last-cast') as HTMLDivElement;
     this.handAlertEl = this.root.querySelector('#hud-hand-alert') as HTMLDivElement;
+    this.minimapCanvasEl = this.root.querySelector('#hud-minimap') as HTMLCanvasElement;
+    this.exploreControlsEl = this.root.querySelector('#hud-explore-controls') as HTMLDivElement;
+
+    this.exploreControlsEl.querySelectorAll<HTMLButtonElement>('[data-explore]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const action = btn.dataset.explore as ExploreAction | undefined;
+        if (action) {
+          this.eventBus.emit('explore:action', action);
+        }
+      });
+    });
 
     for (const element of SEAL_ORDER) {
       const slot = this.root.querySelector(`[data-seal="${element}"]`) as HTMLDivElement;
@@ -139,7 +175,11 @@ export class HudManager {
     this.hpFillEl.style.width = `${pct}%`;
     this.hpTextEl.textContent = `${state.hp} / ${state.maxHp}`;
     this.scoreEl.textContent = String(state.score);
-    this.locationEl.textContent = `ANDAR ${state.floor} · SALA ${state.roomNumber}/${state.totalRoomsInFloor}`;
+    this.exploreControlsEl.classList.toggle('hidden', state.turnPhase !== 'exploring');
+    this.locationEl.textContent =
+      state.turnPhase === 'exploring'
+        ? `ANDAR ${state.floor} · EXPLORANDO`
+        : `ANDAR ${state.floor} · SALA ${state.roomNumber}/${state.totalRoomsInFloor}`;
 
     this.chargesEl.textContent = Array.from({ length: state.maxCharges }, (_, i) =>
       i < state.chargesRemaining ? '■' : '□',
@@ -148,6 +188,7 @@ export class HudManager {
     this.renderSequence(state);
     this.renderTempo(state);
     this.renderLastCast(state);
+    this.renderMinimap(state.minimap);
 
     const unlocked = new Set(state.unlockedSeals);
     for (const [element, slot] of this.sealSlots.entries()) {
@@ -194,7 +235,10 @@ export class HudManager {
   private renderLastCast(state: GameStateSnapshot): void {
     const cast = state.lastCast;
     if (!cast) {
-      this.lastCastEl.textContent = 'Monte selos e abra a mão para lançar.';
+      this.lastCastEl.textContent =
+        state.turnPhase === 'exploring'
+          ? 'Use W/A/S/D ou Setas para caminhar pela masmorra.'
+          : 'Monte selos e abra a mão para lançar.';
       this.lastCastEl.className = 'last-cast';
       return;
     }
@@ -209,6 +253,91 @@ export class HudManager {
       ? `Descoberta: ${cast.name}! (${cast.tierLabel})`
       : `${cast.name} — ${cast.tierLabel}`;
     this.lastCastEl.className = cast.discovered ? 'last-cast discovered' : 'last-cast';
+  }
+
+  private renderMinimap(minimap: DungeonMinimapSnapshot | null): void {
+    const ctx = this.minimapCanvasEl.getContext('2d');
+    if (!ctx) return;
+
+    const w = this.minimapCanvasEl.width;
+    const h = this.minimapCanvasEl.height;
+    ctx.fillStyle = '#090711';
+    ctx.fillRect(0, 0, w, h);
+
+    if (!minimap) return;
+
+    const cellSize = Math.floor(w / minimap.width);
+    const offsetX = Math.floor((w - cellSize * minimap.width) / 2);
+    const offsetY = Math.floor((h - cellSize * minimap.height) / 2);
+
+    for (let y = 0; y < minimap.height; y++) {
+      for (let x = 0; x < minimap.width; x++) {
+        const cell = minimap.cells[y][x];
+        const isExplored = minimap.explored[y][x];
+        const cx = offsetX + x * cellSize;
+        const cy = offsetY + y * cellSize;
+
+        if (cell === 'wall') {
+          ctx.fillStyle = isExplored ? '#181228' : '#0e0a18';
+          ctx.fillRect(cx + 1, cy + 1, cellSize - 2, cellSize - 2);
+          continue;
+        }
+
+        // Piso caminhável (mais claro se já explorado, mais discreto se ainda não visitado)
+        ctx.fillStyle = isExplored ? '#523d7a' : '#2a2042';
+        ctx.fillRect(cx + 1, cy + 1, cellSize - 2, cellSize - 2);
+
+        const midX = cx + cellSize / 2;
+        const midY = cy + cellSize / 2;
+
+        if (cell === 'boss') {
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(cx + 3, cy + 3, cellSize - 6, cellSize - 6);
+          ctx.strokeStyle = '#ffd54f';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(cx + 3, cy + 3, cellSize - 6, cellSize - 6);
+        } else if (cell === 'encounter') {
+          ctx.fillStyle = '#f97316';
+          ctx.beginPath();
+          ctx.arc(midX, midY, Math.max(3, cellSize * 0.28), 0, Math.PI * 2);
+          ctx.fill();
+        } else if (cell === 'shrine') {
+          ctx.fillStyle = '#4ade80';
+          ctx.fillRect(midX - 2, cy + 3, 4, cellSize - 6);
+          ctx.fillRect(cx + 3, midY - 2, cellSize - 6, 4);
+        } else if (cell === 'chest') {
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(cx + 4, cy + 4, cellSize - 8, cellSize - 8);
+        }
+      }
+    }
+
+    // Seta indicando posição e orientação do jogador
+    const px = offsetX + minimap.playerX * cellSize + cellSize / 2;
+    const py = offsetY + minimap.playerY * cellSize + cellSize / 2;
+    const r = Math.max(3, cellSize * 0.36);
+
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    if (minimap.direction === 'north') {
+      ctx.moveTo(px, py - r);
+      ctx.lineTo(px + r * 0.85, py + r * 0.75);
+      ctx.lineTo(px - r * 0.85, py + r * 0.75);
+    } else if (minimap.direction === 'south') {
+      ctx.moveTo(px, py + r);
+      ctx.lineTo(px + r * 0.85, py - r * 0.75);
+      ctx.lineTo(px - r * 0.85, py - r * 0.75);
+    } else if (minimap.direction === 'east') {
+      ctx.moveTo(px + r, py);
+      ctx.lineTo(px - r * 0.75, py + r * 0.85);
+      ctx.lineTo(px - r * 0.75, py - r * 0.85);
+    } else {
+      ctx.moveTo(px - r, py);
+      ctx.lineTo(px + r * 0.75, py + r * 0.85);
+      ctx.lineTo(px + r * 0.75, py - r * 0.85);
+    }
+    ctx.closePath();
+    ctx.fill();
   }
 
   public dispose(): void {
