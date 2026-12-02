@@ -31,7 +31,7 @@ src/
 ├── types/           # vision.ts, visionPorts.ts, storage.ts, game.ts e events.ts
 ├── vision/          # CameraManager, OpenCvProcessor, HandTracker, GestureRecognizer, VisionOverlay e VisionService
 ├── systems/         # Regras puras (EventBus, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, CombatSystem, DungeonSystem, DungeonMapSystem, GameState)
-├── game/            # PhaserGame + scenes (Boot, Menu, DungeonScene, GameOver) + entities (DungeonEnemy) + renderers (BiomeRenderer)
+├── game/            # PhaserGame + audio (bgm) + scenes (Boot, Menu, DungeonScene, GameOver) + entities (DungeonEnemy) + renderers (BiomeRenderer)
 ├── ui/              # StartScreen, SanctuaryNav, CalibrationScreen, GrimoirePanel, ProgressionScreen, EvolutionOverlay, HudManager, PauseMenuPanel, BrowserStorage, WebcamPanel e pixelIcons
 └── main.ts          # Composition Root: instancia dependências e conecta Visão, Jogo, Perfil, Grimório e UI
 

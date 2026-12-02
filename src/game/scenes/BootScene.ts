@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { BIOME_BACKDROPS } from '../../config/biomes';
 import { CREATURE_SPRITES } from '../../config/creatures';
+import { BGM_KEY } from '../audio/bgm';
 
 /**
  * Carrega os sprites pixel-art e cenários oficiais baixados do Figma (Torre do Desatino)
@@ -22,6 +23,8 @@ export class BootScene extends Phaser.Scene {
     for (const backdrop of BIOME_BACKDROPS) {
       this.load.image(backdrop.key, `${import.meta.env.BASE_URL}assets/biomes/${backdrop.file}`);
     }
+
+    this.load.audio(BGM_KEY, `${import.meta.env.BASE_URL}assets/audio/dungeon_4.mp3`);
   }
 
   public create(): void {

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { ensureBackgroundMusic } from '../audio/bgm';
 import { BIOME_THEMES, getBiomeForFloor, resolveActiveBiome } from '../../config/biomes';
 import { GAME_HEIGHT, GAME_WIDTH } from '../../config/constants';
 import { SEAL_CONFIG, SEAL_DEFINITIONS } from '../../config/seals';
@@ -65,6 +66,7 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   public create(): void {
+    ensureBackgroundMusic(this);
     this.eventBus = this.registry.get('eventBus') as EventBus;
     this.gameState = this.registry.get('gameState') as GameState;
     this.grimoire = this.registry.get('grimoire') as GrimoireStore;
