@@ -26,7 +26,7 @@ scripts/
 └── copy-mediapipe-wasm.mjs # Copia binários WASM do MediaPipe para public/wasm/mediapipe/ no postinstall
 
 src/
-├── config/          # constants.ts, elements.ts, seals.ts, recipes.ts, tempo.ts, biomes.ts e creatures.ts
+├── config/          # constants.ts, elements.ts, seals.ts, recipes.ts, tempo.ts, biomes.ts, creatures.ts e dungeonAssets.ts
 ├── styles/          # main.css (design system Pixel-Art Dark Arcane para todas as telas)
 ├── types/           # vision.ts, visionPorts.ts, storage.ts, game.ts e events.ts
 ├── vision/          # CameraManager, OpenCvProcessor, HandTracker, GestureRecognizer, VisionOverlay e VisionService
@@ -36,7 +36,7 @@ src/
 └── main.ts          # Composition Root: instancia dependências e conecta Visão, Jogo, Perfil, Grimório e UI
 
 tests/
-├── config/          # biomes.test.ts
+├── config/          # biomes.test.ts e dungeonAssets.test.ts
 ├── vision/          # GestureRecognizer.test.ts e VisionService.test.ts
 └── systems/         # EventBus, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, PoiSystem, CombatSystem, DungeonSystem, DungeonMapSystem, RunStatsTracker e GameState
 ```

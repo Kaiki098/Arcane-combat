@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { BIOME_THEMES } from '../../config/biomes';
 import type { BiomeId, BiomeTheme } from '../../config/biomes';
 import { GAME_HEIGHT, GAME_WIDTH } from '../../config/constants';
+import { getFeatureTextureKey, getWallTextureKey } from '../../config/dungeonAssets';
 import type { VisibleSlice, WallFaceSpec } from '../../systems/DungeonMapSystem';
 
 export type RenderMode = 'exploring' | 'combat';
@@ -42,6 +43,8 @@ interface UClip {
 
 const FULL_U_CLIP: UClip = { uMin: 0, uMax: 1 };
 const BOOK_PALETTE = [0xff7c57, 0xf8cd72, 0x5de2e7, 0x68f2b8, 0xba91ff, 0xf472b6] as const;
+const DEPTH_TINTS = [0xffffff, 0xc8bedb, 0x9386ab, 0x63577a] as const;
+const WALL_SIDE_STRIPS = 14;
 
 const BASE_FRAMES: readonly FrameRect[] = [
   { l: 0, r: GAME_WIDTH, t: 0, b: GAME_HEIGHT },
@@ -67,6 +70,10 @@ export class BiomeRenderer {
   private readonly backdropImage: Phaser.GameObjects.Image;
   private readonly corridorGraphics: Phaser.GameObjects.Graphics;
   private readonly fgGraphics: Phaser.GameObjects.Graphics;
+  private readonly wallImagePool: Phaser.GameObjects.Image[] = [];
+  private readonly featureImagePool: Phaser.GameObjects.Image[] = [];
+  private wallPoolCursor = 0;
+  private featurePoolCursor = 0;
   private currentTextureKey = '';
 
   constructor(scene: Phaser.Scene) {
@@ -98,6 +105,7 @@ export class BiomeRenderer {
     const fg = this.fgGraphics;
     g.clear();
     fg.clear();
+    this.resetSpritePools();
 
     if (
       this.scene.textures.exists(theme.textureKey) &&
@@ -123,6 +131,43 @@ export class BiomeRenderer {
     this.backdropImage.destroy();
     this.corridorGraphics.destroy();
     this.fgGraphics.destroy();
+    for (const img of this.wallImagePool) img.destroy();
+    for (const img of this.featureImagePool) img.destroy();
+    this.wallImagePool.length = 0;
+    this.featureImagePool.length = 0;
+  }
+
+  private resetSpritePools(): void {
+    this.wallPoolCursor = 0;
+    this.featurePoolCursor = 0;
+    for (const img of this.wallImagePool) img.setVisible(false);
+    for (const img of this.featureImagePool) img.setVisible(false);
+  }
+
+  private acquireWallImage(texKey: string): Phaser.GameObjects.Image {
+    let img = this.wallImagePool[this.wallPoolCursor];
+    if (!img) {
+      img = this.scene.add.image(0, 0, texKey).setOrigin(0, 0).setDepth(3);
+      this.wallImagePool.push(img);
+    } else if (img.texture.key !== texKey) {
+      img.setTexture(texKey);
+    }
+    this.wallPoolCursor += 1;
+    img.setVisible(true).setAlpha(1);
+    return img;
+  }
+
+  private acquireFeatureImage(texKey: string): Phaser.GameObjects.Image {
+    let img = this.featureImagePool[this.featurePoolCursor];
+    if (!img) {
+      img = this.scene.add.image(0, 0, texKey).setOrigin(0.5, 1).setDepth(5);
+      this.featureImagePool.push(img);
+    } else if (img.texture.key !== texKey) {
+      img.setTexture(texKey);
+    }
+    this.featurePoolCursor += 1;
+    img.setVisible(true).setAlpha(1).setCrop();
+    return img;
   }
 
   // ---------------------------------------------------------------------------
@@ -410,6 +455,19 @@ export class BiomeRenderer {
     timeMs: number,
     clip: UClip,
   ): void {
+    const texKey = getWallTextureKey(spec);
+    if (this.scene.textures.exists(texKey)) {
+      this.drawTexturedWallFace(quad, texKey, depth, clip);
+      if (spec.variant === 'lantern') {
+        const p = this.projectQuad(quad, 0.5, 0.36);
+        const shade = Math.max(0.35, 1 - depth * 0.2);
+        const pulse = (0.14 + 0.06 * Math.sin(timeMs * 0.005 + p.x)) * shade;
+        this.fgGraphics.fillStyle(0xf8cd72, pulse);
+        this.fgGraphics.fillCircle(p.x, p.y, 28 * shade);
+      }
+      return;
+    }
+
     const theme = BIOME_THEMES[spec.biome];
     const shade = Math.max(0.35, 1 - depth * 0.2);
 
@@ -461,6 +519,80 @@ export class BiomeRenderer {
     g.lineStyle(2, 0x0b0716, 0.85);
     if (clip.uMin <= 0.001) this.lineUV(g, quad, 0, 0, 0, 1, clip);
     if (clip.uMax >= 0.999) this.lineUV(g, quad, 1, 0, 1, 1, clip);
+  }
+
+  private drawTexturedWallFace(
+    quad: WallQuad,
+    texKey: string,
+    depth: number,
+    clip: UClip,
+  ): void {
+    const tint = DEPTH_TINTS[Math.min(DEPTH_TINTS.length - 1, depth)] ?? 0xffffff;
+    const isRect =
+      Math.abs(quad.tl.y - quad.tr.y) < 0.5 && Math.abs(quad.bl.y - quad.br.y) < 0.5;
+
+    if (isRect) {
+      this.placeCroppedWallImage(
+        texKey,
+        quad.tl.x,
+        quad.tr.x,
+        quad.tl.y,
+        quad.bl.y,
+        clip.uMin,
+        clip.uMax,
+        tint,
+      );
+      return;
+    }
+
+    const uSpan = clip.uMax - clip.uMin;
+    if (uSpan <= 0.001) return;
+
+    for (let s = 0; s < WALL_SIDE_STRIPS; s++) {
+      const u0 = clip.uMin + (s / WALL_SIDE_STRIPS) * uSpan;
+      const u1 = clip.uMin + ((s + 1) / WALL_SIDE_STRIPS) * uSpan;
+      const uMid = (u0 + u1) * 0.5;
+      const x0 = lerp(quad.tl.x, quad.tr.x, u0);
+      const x1 = lerp(quad.tl.x, quad.tr.x, u1);
+      const topY = lerp(quad.tl.y, quad.tr.y, uMid);
+      const botY = lerp(quad.bl.y, quad.br.y, uMid);
+      const minX = Math.min(x0, x1);
+      const maxX = Math.max(x0, x1) + 0.75;
+      this.placeCroppedWallImage(texKey, minX, maxX, topY, botY, u0, u1, tint);
+    }
+  }
+
+  private placeCroppedWallImage(
+    texKey: string,
+    leftX: number,
+    rightX: number,
+    topY: number,
+    botY: number,
+    u0: number,
+    u1: number,
+    tint: number,
+  ): void {
+    const uSpan = u1 - u0;
+    const targetW = rightX - leftX;
+    const targetH = botY - topY;
+    if (uSpan <= 0.001 || targetW <= 0.5 || targetH <= 0.5) return;
+
+    const img = this.acquireWallImage(texKey);
+    const texW = img.width || 256;
+    const texH = img.height || 256;
+
+    const totalDisplayW = targetW / uSpan;
+    const scaleX = totalDisplayW / texW;
+    const scaleY = targetH / texH;
+    const cropX = Math.max(0, Math.floor(u0 * texW));
+    const cropW = Math.max(1, Math.min(texW - cropX, Math.ceil(uSpan * texW)));
+
+    img
+      .setPosition(leftX - u0 * totalDisplayW, topY)
+      .setScale(scaleX, scaleY)
+      .setCrop(cropX, 0, cropW, texH)
+      .setTint(tint)
+      .setDepth(3 + this.wallPoolCursor * 0.001);
   }
 
   private drawPlainMasonryDetails(
@@ -888,6 +1020,53 @@ export class BiomeRenderer {
       const sh = Math.round(12 * scale);
       g.fillStyle(0x0b0716, 0.68);
       g.fillRect(cx - sw / 2, cy - sh / 2, sw, sh);
+    }
+
+    const featKey = getFeatureTextureKey(slice.cellType);
+    if (featKey && this.scene.textures.exists(featKey)) {
+      const img = this.acquireFeatureImage(featKey);
+      const tint = DEPTH_TINTS[Math.min(DEPTH_TINTS.length - 1, depth)] ?? 0xffffff;
+      const sliceH = Math.max(32, f1.b - f1.t);
+      const sliceW = Math.max(32, f1.r - f1.l);
+      const featDepth = 4 + (4 - depth) * 0.25;
+
+      if (slice.cellType === 'trap') {
+        const targetW = sliceW * 0.64;
+        const targetH = targetW * 0.5;
+        const texW = img.width || 256;
+        const texH = img.height || 128;
+        const pulse = 0.84 + 0.16 * Math.sin(timeMs * 0.008);
+        img
+          .setOrigin(0.5, 1)
+          .setPosition(cx, f1.b + Math.round(4 * scale))
+          .setScale(targetW / texW, targetH / texH)
+          .setTint(tint)
+          .setAlpha(pulse)
+          .setDepth(featDepth);
+      } else {
+        const sizeFactor =
+          slice.cellType === 'exit'
+            ? 0.88
+            : slice.cellType === 'boss'
+              ? 0.82
+              : slice.cellType === 'encounter' || slice.cellType === 'shrine'
+                ? 0.72
+                : 0.58;
+        const targetSize = sliceH * sizeFactor;
+        const bob =
+          slice.cellType === 'key' || slice.cellType === 'encounter' || slice.cellType === 'boss'
+            ? Math.sin(timeMs * 0.005 + depth) * 4 * scale
+            : 0;
+        const texW = img.width || 256;
+        const texH = img.height || 256;
+        img
+          .setOrigin(0.5, 1)
+          .setPosition(cx, cy + bob)
+          .setScale(targetSize / texW, targetSize / texH)
+          .setTint(tint)
+          .setDepth(featDepth);
+      }
+      return;
     }
 
     if (slice.cellType === 'encounter' || slice.cellType === 'boss') {

@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { ensureBackgroundMusic } from '../audio/bgm';
 import { BIOME_THEMES, getBiomeForFloor, resolveActiveBiome } from '../../config/biomes';
 import { GAME_HEIGHT, GAME_WIDTH } from '../../config/constants';
+import { DUNGEON_STAFF_KEY } from '../../config/dungeonAssets';
 import { SEAL_CONFIG, SEAL_DEFINITIONS } from '../../config/seals';
 import { CombatSystem } from '../../systems/CombatSystem';
 import { DungeonMapSystem } from '../../systems/DungeonMapSystem';
@@ -1058,14 +1059,24 @@ export class DungeonScene extends Phaser.Scene {
   private createFirstPersonStaff(): void {
     this.staffContainer = this.add.container(GAME_WIDTH / 2, GAME_HEIGHT - 44).setDepth(25);
 
-    const shaft = this.add.rectangle(0, 40, 14, 110, 0x6b4423, 1);
-    shaft.setStrokeStyle(2, 0xc9a24b, 0.85);
+    if (this.textures.exists(DUNGEON_STAFF_KEY)) {
+      const staffSprite = this.add
+        .image(0, 32, DUNGEON_STAFF_KEY)
+        .setOrigin(0.5, 0.78)
+        .setScale(0.78);
+      this.staffOrb = this.add.circle(0, -76, 12, 0xc9a24b, 0.92);
+      this.staffOrb.setStrokeStyle(2, 0xffffff, 0.65);
+      this.staffContainer.add([staffSprite, this.staffOrb]);
+    } else {
+      const shaft = this.add.rectangle(0, 40, 14, 110, 0x6b4423, 1);
+      shaft.setStrokeStyle(2, 0xc9a24b, 0.85);
 
-    const ring = this.add.circle(0, -14, 18, 0x2d1b4e, 0.95);
-    ring.setStrokeStyle(2.5, 0xc9a24b, 1);
+      const ring = this.add.circle(0, -14, 18, 0x2d1b4e, 0.95);
+      ring.setStrokeStyle(2.5, 0xc9a24b, 1);
 
-    this.staffOrb = this.add.circle(0, -14, 11, 0xc9a24b, 0.9);
-    this.staffContainer.add([shaft, ring, this.staffOrb]);
+      this.staffOrb = this.add.circle(0, -14, 11, 0xc9a24b, 0.9);
+      this.staffContainer.add([shaft, ring, this.staffOrb]);
+    }
 
     this.runeGraphics = this.add.graphics().setDepth(26);
     this.drawRunes([]);
