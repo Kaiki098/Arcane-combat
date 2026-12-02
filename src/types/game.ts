@@ -74,7 +74,12 @@ export type DungeonCellType =
   | 'encounter'
   | 'shrine'
   | 'chest'
-  | 'boss';
+  | 'key'
+  | 'boss_door'
+  | 'boss'
+  | 'exit'
+  | 'secret_wall'
+  | 'secret_cache';
 
 export type ExploreAction =
   | 'forward'
@@ -92,6 +97,8 @@ export interface DungeonMinimapSnapshot {
   direction: CardinalDirection;
   cells: DungeonCellType[][];
   explored: boolean[][];
+  hasFloorKey: boolean;
+  bossDefeated: boolean;
 }
 
 export interface TempoInfo {
@@ -108,11 +115,14 @@ export interface LastCastInfo {
   fizzled: boolean;
 }
 
+export type RunOutcome = 'ongoing' | 'victory' | 'defeat';
+
 export interface GameStateSnapshot {
   hp: number;
   maxHp: number;
   score: number;
   floor: number;
+  totalFloors: number;
   roomNumber: number;
   totalRoomsInFloor: number;
   enemiesDefeated: number;
@@ -126,4 +136,5 @@ export interface GameStateSnapshot {
   lastCast: LastCastInfo | null;
   minimap: DungeonMinimapSnapshot | null;
   isGameOver: boolean;
+  runOutcome: RunOutcome;
 }

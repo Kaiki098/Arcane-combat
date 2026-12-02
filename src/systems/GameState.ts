@@ -4,6 +4,7 @@ import type {
   DungeonMinimapSnapshot,
   GameStateSnapshot,
   LastCastInfo,
+  RunOutcome,
   SpellElement,
   TempoInfo,
   TurnPhase,
@@ -27,6 +28,7 @@ export class GameState {
   private lastCast: LastCastInfo | null = null;
   private minimap: DungeonMinimapSnapshot | null = null;
   private isGameOver = false;
+  private runOutcome: RunOutcome = 'ongoing';
 
   public reset(): void {
     this.hp = PLAYER_CONFIG.MAX_HP;
@@ -45,6 +47,7 @@ export class GameState {
     this.lastCast = null;
     this.minimap = null;
     this.isGameOver = false;
+    this.runOutcome = 'ongoing';
   }
 
   public setLocation(floor: number, roomNumber: number): void {
@@ -133,8 +136,15 @@ export class GameState {
     this.hp = Math.max(0, this.hp - amount);
     if (this.hp === 0) {
       this.isGameOver = true;
+      this.runOutcome = 'defeat';
     }
     return this.isGameOver;
+  }
+
+  public markVictory(): void {
+    if (this.isGameOver) return;
+    this.isGameOver = true;
+    this.runOutcome = 'victory';
   }
 
   public getSnapshot(): GameStateSnapshot {
@@ -143,6 +153,7 @@ export class GameState {
       maxHp: this.maxHp,
       score: this.score,
       floor: this.floor,
+      totalFloors: DUNGEON_CONFIG.TOTAL_FLOORS,
       roomNumber: this.roomNumber,
       totalRoomsInFloor: DUNGEON_CONFIG.ROOMS_PER_FLOOR,
       enemiesDefeated: this.enemiesDefeated,
@@ -162,6 +173,7 @@ export class GameState {
           }
         : null,
       isGameOver: this.isGameOver,
+      runOutcome: this.runOutcome,
     };
   }
 }

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { DUNGEON_GRID_SIZE, DungeonMapSystem } from '../../src/systems/DungeonMapSystem';
+import {
+  DUNGEON_GRID_SIZE,
+  DUNGEON_START_X,
+  DUNGEON_START_Y,
+  DungeonMapSystem,
+} from '../../src/systems/DungeonMapSystem';
 import { DungeonSystem } from '../../src/systems/DungeonSystem';
-import type { DungeonCellType } from '../../src/types/game';
+import type { CardinalDirection, DungeonCellType } from '../../src/types/game';
 
 function createSeededRng(seed: number): () => number {
   let state = seed >>> 0;
@@ -11,7 +16,10 @@ function createSeededRng(seed: number): () => number {
   };
 }
 
-function findCells(grid: DungeonCellType[][], target: DungeonCellType): Array<{ x: number; y: number }> {
+function findCells(
+  grid: DungeonCellType[][],
+  target: DungeonCellType,
+): Array<{ x: number; y: number }> {
   const found: Array<{ x: number; y: number }> = [];
   for (let y = 0; y < grid.length; y++) {
     for (let x = 0; x < grid[y].length; x++) {
@@ -23,23 +31,29 @@ function findCells(grid: DungeonCellType[][], target: DungeonCellType): Array<{ 
   return found;
 }
 
-function bfsReachable(grid: DungeonCellType[][], startX: number, startY: number): Set<string> {
+const DIRS = [
+  { dx: 0, dy: -1, dir: 'north' as const },
+  { dx: 1, dy: 0, dir: 'east' as const },
+  { dx: 0, dy: 1, dir: 'south' as const },
+  { dx: -1, dy: 0, dir: 'west' as const },
+];
+
+function bfsReachable(
+  grid: DungeonCellType[][],
+  startX: number,
+  startY: number,
+  blockedTypes: ReadonlySet<DungeonCellType> = new Set(['wall']),
+): Set<string> {
   const visited = new Set<string>([`${startX},${startY}`]);
   const queue: Array<{ x: number; y: number }> = [{ x: startX, y: startY }];
-  const dirs = [
-    { dx: 0, dy: -1 },
-    { dx: 1, dy: 0 },
-    { dx: 0, dy: 1 },
-    { dx: -1, dy: 0 },
-  ];
 
   while (queue.length > 0) {
     const cur = queue.shift()!;
-    for (const d of dirs) {
+    for (const d of DIRS) {
       const nx = cur.x + d.dx;
       const ny = cur.y + d.dy;
       if (nx < 0 || ny < 0 || nx >= grid[0].length || ny >= grid.length) continue;
-      if (grid[ny][nx] === 'wall') continue;
+      if (blockedTypes.has(grid[ny][nx])) continue;
       const key = `${nx},${ny}`;
       if (!visited.has(key)) {
         visited.add(key);
@@ -50,59 +64,206 @@ function bfsReachable(grid: DungeonCellType[][], startX: number, startY: number)
   return visited;
 }
 
-describe('DungeonMapSystem', () => {
-  it('gera andar com conectividade garantida entre início, encontros, extras e chefe', () => {
+/** 0-1 BFS: calcula o mínimo de células 'encounter' necessárias entre origem e destino. */
+function minEncountersToReach(
+  grid: DungeonCellType[][],
+  startX: number,
+  startY: number,
+  targetX: number,
+  targetY: number,
+): number {
+  const h = grid.length;
+  const w = grid[0].length;
+  const dist = Array.from({ length: h }, () => Array.from({ length: w }, () => Infinity));
+  dist[startY][startX] = 0;
+  const deque: Array<{ x: number; y: number }> = [{ x: startX, y: startY }];
+
+  while (deque.length > 0) {
+    const cur = deque.shift()!;
+    const curDist = dist[cur.y][cur.x];
+    for (const d of DIRS) {
+      const nx = cur.x + d.dx;
+      const ny = cur.y + d.dy;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const cell = grid[ny][nx];
+      if (cell === 'wall' || cell === 'boss_door' || cell === 'secret_wall') continue;
+      const cost = cell === 'encounter' ? 1 : 0;
+      if (curDist + cost < dist[ny][nx]) {
+        dist[ny][nx] = curDist + cost;
+        if (cost === 0) {
+          deque.unshift({ x: nx, y: ny });
+        } else {
+          deque.push({ x: nx, y: ny });
+        }
+      }
+    }
+  }
+  return dist[targetY][targetX];
+}
+
+/** Helper de navegação por caminho mínimo no teste (limpa encontros no caminho quando autorizado). */
+function faceDirection(map: DungeonMapSystem, target: CardinalDirection): void {
+  for (let i = 0; i < 4; i++) {
+    if (map.getPosition().direction === target) return;
+    map.turnRight();
+  }
+}
+
+function walkTo(
+  map: DungeonMapSystem,
+  dungeon: DungeonSystem,
+  targetX: number,
+  targetY: number,
+  options: { allowBlocked?: ReadonlySet<DungeonCellType>; clearEncounters?: boolean } = {},
+): ReturnType<DungeonMapSystem['moveForward']> | null {
+  const blocked = options.allowBlocked ?? new Set<DungeonCellType>(['wall', 'boss_door', 'secret_wall']);
+  const start = map.getPosition();
+  const grid = map.getRawGrid();
+  const parent = new Map<string, { px: number; py: number; dir: CardinalDirection }>();
+  const startKey = `${start.x},${start.y}`;
+  const targetKey = `${targetX},${targetY}`;
+  const visited = new Set<string>([startKey]);
+  const queue: Array<{ x: number; y: number }> = [{ x: start.x, y: start.y }];
+
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    if (`${cur.x},${cur.y}` === targetKey) break;
+    for (const d of DIRS) {
+      const nx = cur.x + d.dx;
+      const ny = cur.y + d.dy;
+      if (nx < 0 || ny < 0 || nx >= grid[0].length || ny >= grid.length) continue;
+      const nextKey = `${nx},${ny}`;
+      if (visited.has(nextKey)) continue;
+      const cell = grid[ny][nx];
+      if (nextKey !== targetKey && blocked.has(cell)) continue;
+      visited.add(nextKey);
+      parent.set(nextKey, { px: cur.x, py: cur.y, dir: d.dir });
+      queue.push({ x: nx, y: ny });
+    }
+  }
+
+  expect(visited.has(targetKey)).toBe(true);
+
+  const steps: CardinalDirection[] = [];
+  let cursor = targetKey;
+  while (cursor !== startKey) {
+    const step = parent.get(cursor)!;
+    steps.push(step.dir);
+    cursor = `${step.px},${step.py}`;
+  }
+  steps.reverse();
+
+  let lastResult: ReturnType<DungeonMapSystem['moveForward']> | null = null;
+  for (const dir of steps) {
+    faceDirection(map, dir);
+    lastResult = map.moveForward(dungeon, () => 0.25);
+    if (options.clearEncounters && (lastResult.outcome === 'encounter' || lastResult.outcome === 'boss')) {
+      map.markCurrentCellCleared();
+    }
+  }
+  return lastResult;
+}
+
+describe('DungeonMapSystem (Topologia 11×11)', () => {
+  it('gera andares 11×11 com conectividade total, zero blocos 2×2 abertos e invariantes de progressão', () => {
     const map = new DungeonMapSystem();
 
-    for (let seed = 1; seed <= 12; seed++) {
-      map.generateFloor(seed, createSeededRng(seed * 97));
+    for (let seed = 1; seed <= 30; seed++) {
+      map.generateFloor(seed, createSeededRng(seed * 97 + 13));
       const grid = map.getRawGrid();
       const pos = map.getPosition();
 
       expect(grid).toHaveLength(DUNGEON_GRID_SIZE);
-      expect(pos).toEqual({ x: 4, y: 7, direction: 'north' });
+      expect(grid[0]).toHaveLength(DUNGEON_GRID_SIZE);
+      expect(pos).toEqual({ x: DUNGEON_START_X, y: DUNGEON_START_Y, direction: 'north' });
+      expect(map.hasKey()).toBe(false);
+      expect(map.isBossDefeated()).toBe(false);
 
       const bosses = findCells(grid, 'boss');
+      const doors = findCells(grid, 'boss_door');
+      const exits = findCells(grid, 'exit');
+      const keys = findCells(grid, 'key');
       const encounters = findCells(grid, 'encounter');
-      expect(bosses).toHaveLength(1);
-      expect(encounters).toHaveLength(3);
+      const secretWalls = findCells(grid, 'secret_wall');
+      const secretCaches = findCells(grid, 'secret_cache');
+      const shrines = findCells(grid, 'shrine');
+      const chests = findCells(grid, 'chest');
 
-      const reachable = bfsReachable(grid, pos.x, pos.y);
-      expect(reachable.has(`${bosses[0].x},${bosses[0].y}`)).toBe(true);
-      for (const enc of encounters) {
-        expect(reachable.has(`${enc.x},${enc.y}`)).toBe(true);
+      expect(bosses).toHaveLength(1);
+      expect(doors).toHaveLength(1);
+      expect(exits).toHaveLength(1);
+      expect(keys).toHaveLength(1);
+      expect(encounters).toHaveLength(1);
+      expect(secretWalls).toHaveLength(1);
+      expect(secretCaches).toHaveLength(1);
+      expect(shrines.length).toBeGreaterThanOrEqual(1);
+      expect(chests.length).toBeGreaterThanOrEqual(1);
+
+      // 1. Conectividade completa considerando portas/paredes secretas abertas
+      const allReachable = bfsReachable(grid, pos.x, pos.y, new Set(['wall']));
+      for (const list of [bosses, doors, exits, keys, encounters, secretWalls, secretCaches, shrines, chests]) {
+        for (const c of list) {
+          expect(allReachable.has(`${c.x},${c.y}`)).toBe(true);
+        }
       }
-      for (const shrine of findCells(grid, 'shrine')) {
-        expect(reachable.has(`${shrine.x},${shrine.y}`)).toBe(true);
+
+      // 2. Zero blocos 2×2 abertos (fidelidade estrita ao renderizador 2.5D de corredores 1-tile)
+      for (let y = 0; y < DUNGEON_GRID_SIZE - 1; y++) {
+        for (let x = 0; x < DUNGEON_GRID_SIZE - 1; x++) {
+          const open2x2 =
+            grid[y][x] !== 'wall' &&
+            grid[y][x + 1] !== 'wall' &&
+            grid[y + 1][x] !== 'wall' &&
+            grid[y + 1][x + 1] !== 'wall';
+          expect(open2x2).toBe(false);
+        }
       }
-      for (const chest of findCells(grid, 'chest')) {
-        expect(reachable.has(`${chest.x},${chest.y}`)).toBe(true);
-      }
+
+      // 3. Invariantes de tranca: impossível atingir boss/exit sem passar por boss_door
+      const withoutDoor = bfsReachable(grid, pos.x, pos.y, new Set(['wall', 'boss_door']));
+      expect(withoutDoor.has(`${bosses[0].x},${bosses[0].y}`)).toBe(false);
+      expect(withoutDoor.has(`${exits[0].x},${exits[0].y}`)).toBe(false);
+
+      // Impossível atingir exit sem passar pelo boss
+      const withoutBoss = bfsReachable(grid, pos.x, pos.y, new Set(['wall', 'boss']));
+      expect(withoutBoss.has(`${exits[0].x},${exits[0].y}`)).toBe(false);
+
+      // 4. Invariante de pacing: exatamente 1 encontro comum protege a Chave Arcana,
+      // enquanto a ala oposta (Altar, Baú e Parede Secreta) pode ser explorada livremente
+      const minToKey = minEncountersToReach(grid, pos.x, pos.y, keys[0].x, keys[0].y);
+      expect(minToKey).toBe(1);
+      const reachableWithoutCombat = bfsReachable(
+        grid,
+        pos.x,
+        pos.y,
+        new Set(['wall', 'boss_door', 'encounter', 'boss']),
+      );
+      expect(reachableWithoutCombat.has(`${keys[0].x},${keys[0].y}`)).toBe(false);
+      expect(reachableWithoutCombat.has(`${shrines[0].x},${shrines[0].y}`)).toBe(true);
+      expect(reachableWithoutCombat.has(`${chests[0].x},${chests[0].y}`)).toBe(true);
     }
   });
 
-  it('gera variação controlada entre rodadas com seeds diferentes', () => {
-    const mapA = new DungeonMapSystem();
-    const mapB = new DungeonMapSystem();
-
-    mapA.generateFloor(1, createSeededRng(101));
-    mapB.generateFloor(1, createSeededRng(9999));
-
-    const sigA = mapA.getRawGrid().map((r) => r.join(',')).join('|');
-    const sigB = mapB.getRawGrid().map((r) => r.join(',')).join('|');
-    expect(sigA).not.toBe(sigB);
+  it('gera variação controlada entre andares com seeds diferentes', () => {
+    const signatures = new Set<string>();
+    const map = new DungeonMapSystem();
+    for (let seed = 1; seed <= 10; seed++) {
+      map.generateFloor(1, createSeededRng(seed * 7919));
+      signatures.add(map.getRawGrid().map((r) => r.join(',')).join('|'));
+    }
+    expect(signatures.size).toBeGreaterThan(3);
   });
 
   it('executa rotações de 90 graus e detecta colisão em paredes', () => {
     const map = new DungeonMapSystem();
     const dungeon = new DungeonSystem();
-    map.generateFloor(1, () => 0.5); // espinha reta em x=4
+    map.generateFloor(1, createSeededRng(101));
 
     expect(map.getPosition().direction).toBe('north');
     expect(map.turnRight().direction).toBe('east');
-    // A leste de (4, 7) é parede
+    // A leste de (5, 9) é parede
     expect(map.moveForward(dungeon).outcome).toBe('blocked');
-    expect(map.getPosition()).toEqual({ x: 4, y: 7, direction: 'east' });
+    expect(map.getPosition()).toEqual({ x: 5, y: 9, direction: 'east' });
 
     expect(map.turnRight().direction).toBe('south');
     expect(map.turnRight().direction).toBe('west');
@@ -111,56 +272,112 @@ describe('DungeonMapSystem', () => {
     expect(map.turnRight().direction).toBe('north');
   });
 
-  it('dispara encontro ao entrar em célula de inimigo e limpa após vitória', () => {
+  it('bloqueia Portão Rúnico sem chave, destranca com Chave Arcana e libera Portal de Ascensão após vencer Guardião', () => {
     const map = new DungeonMapSystem();
     const dungeon = new DungeonSystem();
-    map.generateFloor(1, () => 0.5); // espinha reta: (4,7)=start, (4,6)=floor, (4,5)=encounter
+    map.generateFloor(1, createSeededRng(42));
 
-    const step1 = map.moveForward(dungeon, () => 0.2);
-    expect(step1.outcome).toBe('moved');
-    expect(map.getPosition()).toEqual({ x: 4, y: 6, direction: 'north' });
+    const grid = map.getRawGrid();
+    const door = findCells(grid, 'boss_door')[0];
+    const boss = findCells(grid, 'boss')[0];
+    const exit = findCells(grid, 'exit')[0];
+    const key = findCells(grid, 'key')[0];
 
-    const step2 = map.moveForward(dungeon, () => 0.2);
-    expect(step2.outcome).toBe('encounter');
-    expect(step2.room).toBeDefined();
-    expect(step2.room?.enemies.length).toBeGreaterThanOrEqual(2);
-    expect(step2.room?.isBossRoom).toBe(false);
+    // 1. Vai até a frente do Portão Rúnico (5,4) sem chave
+    walkTo(map, dungeon, door.x, door.y + 1, { clearEncounters: true });
+    faceDirection(map, 'north');
 
+    // A face frontal deve ser o Portão Rúnico e o Boss atrás dele permanece oculto no Fog of War
+    const beforeUnlockSlices = map.getVisibleSlice(3);
+    expect(beforeUnlockSlices[1].isWall).toBe(true);
+    expect(beforeUnlockSlices[1].frontFace?.variant).toBe('boss_door');
+    expect(map.getMinimapSnapshot().explored[boss.y][boss.x]).toBe(false);
+
+    // Tenta avançar sem chave -> door_locked, não move
+    const lockedAttempt = map.moveForward(dungeon);
+    expect(lockedAttempt.outcome).toBe('door_locked');
+    expect(map.getPosition()).toEqual({ x: door.x, y: door.y + 1, direction: 'north' });
+
+    // 2. Vai coletar a Chave Arcana
+    const keyResult = walkTo(map, dungeon, key.x, key.y, { clearEncounters: true });
+    expect(keyResult?.outcome).toBe('key_collected');
+    expect(map.hasKey()).toBe(true);
+    expect(map.getMinimapSnapshot().hasFloorKey).toBe(true);
+
+    // 3. Retorna à frente do Portão Rúnico e destranca
+    walkTo(map, dungeon, door.x, door.y + 1, { clearEncounters: true });
+    faceDirection(map, 'north');
+    const unlockResult = map.moveForward(dungeon);
+    expect(unlockResult.outcome).toBe('door_unlocked');
+    // Avança para a soleira (5,3) ficando cara a cara com o Guardião sem disparar combate no mesmo passo
+    expect(map.getPosition()).toEqual({ x: door.x, y: door.y, direction: 'north' });
+    expect(map.getRawGrid()[door.y][door.x]).toBe('floor');
+
+    // Da soleira, enxerga Boss (depth 1), Portal de Ascensão (depth 2) e landmark_boss ao fundo (depth 3)
+    const afterUnlockSlices = map.getVisibleSlice(3);
+    expect(afterUnlockSlices[1].cellType).toBe('boss');
+    expect(afterUnlockSlices[2].cellType).toBe('exit');
+    expect(afterUnlockSlices[3].frontFace?.variant).toBe('landmark_boss');
+    expect(map.getMinimapSnapshot().explored[boss.y][boss.x]).toBe(true);
+
+    // 4. Enfrenta e derrota o Guardião
+    const bossStep = map.moveForward(dungeon, () => 0.2);
+    expect(bossStep.outcome).toBe('boss');
+    expect(bossStep.room?.isBossRoom).toBe(true);
     map.markCurrentCellCleared();
-    expect(map.getRoomsClearedInFloor()).toBe(1);
-    expect(map.getRawGrid()[5][4]).toBe('floor');
+    expect(map.isBossDefeated()).toBe(true);
+    expect(map.getMinimapSnapshot().bossDefeated).toBe(true);
+    expect(map.getRawGrid()[boss.y][boss.x]).toBe('floor');
+
+    // 5. Entra no Portal de Ascensão à frente
+    const exitStep = map.moveForward(dungeon);
+    expect(exitStep.outcome).toBe('floor_exit');
+    expect(map.getPosition()).toEqual({ x: exit.x, y: exit.y, direction: 'north' });
   });
 
-  it('atualiza fog of war e fatias visuais 2.5D corretamente', () => {
+  it('mantém Câmara Secreta oculta no Fog of War até empurrar a parede rachada e coletar o tesouro', () => {
     const map = new DungeonMapSystem();
     const dungeon = new DungeonSystem();
-    map.generateFloor(1, () => 0.5);
+    map.generateFloor(2, createSeededRng(77));
 
-    const initialMinimap = map.getMinimapSnapshot();
-    expect(initialMinimap.explored[7][4]).toBe(true);
-    expect(initialMinimap.explored[6][4]).toBe(true);
-    expect(initialMinimap.explored[5][4]).toBe(true);
-    expect(initialMinimap.explored[1][4]).toBe(false);
-    expect(initialMinimap.cells[5][4]).toBe('encounter');
-    expect(initialMinimap.cells[1][4]).toBe('boss');
+    const grid = map.getRawGrid();
+    const secretWall = findCells(grid, 'secret_wall')[0];
+    const secretCache = findCells(grid, 'secret_cache')[0];
+    // Corredor adjacente à parede secreta (na ala esquerda x=3 ou direita x=7)
+    const approachX = secretWall.x < 5 ? secretWall.x + 1 : secretWall.x - 1;
+    const faceToSecret: CardinalDirection = secretWall.x < 5 ? 'west' : 'east';
 
-    const slices = map.getVisibleSlice(3);
-    expect(slices.length).toBeGreaterThanOrEqual(3);
-    expect(slices[0].depth).toBe(0);
-    expect(slices[0].cellType).toBe('start');
-    expect(typeof slices[0].leftAheadWall).toBe('boolean');
-    expect(typeof slices[0].rightAheadWall).toBe('boolean');
-    expect(slices[2].depth).toBe(2);
-    expect(slices[2].cellType).toBe('encounter');
+    walkTo(map, dungeon, approachX, secretWall.y, { clearEncounters: true });
+    faceDirection(map, faceToSecret);
 
-    // Avança e recua com moveBackward
-    map.moveForward(dungeon, () => 0.5);
-    expect(map.getPosition().y).toBe(6);
-    expect(map.moveBackward(dungeon, () => 0.5).outcome).toBe('moved');
-    expect(map.getPosition().y).toBe(7);
+    // Antes de abrir: parece parede opaca com variante secret_cracked e NÃO vaza a câmara no Fog of War
+    const slicesBefore = map.getVisibleSlice(3);
+    expect(slicesBefore[1].isWall).toBe(true);
+    expect(slicesBefore[1].frontFace?.variant).toBe('secret_cracked');
+    const minimapBefore = map.getMinimapSnapshot();
+    expect(minimapBefore.explored[secretWall.y][secretWall.x]).toBe(true);
+    expect(minimapBefore.explored[secretCache.y][secretCache.x]).toBe(false);
+
+    // Avança contra a parede secreta -> abre passagem e revela a câmara secreta
+    const revealResult = map.moveForward(dungeon);
+    expect(revealResult.outcome).toBe('secret_revealed');
+    expect(map.getPosition()).toEqual({ x: secretWall.x, y: secretWall.y, direction: faceToSecret });
+    expect(map.getRawGrid()[secretWall.y][secretWall.x]).toBe('floor');
+    expect(map.getMinimapSnapshot().explored[secretCache.y][secretCache.x]).toBe(true);
+
+    // Visão 2.5D agora enxerga o tesouro secreto à frente com paredes internas pré-geradas
+    const slicesAfter = map.getVisibleSlice(3);
+    expect(slicesAfter[0].leftFace).not.toBeNull();
+    expect(slicesAfter[0].rightFace).not.toBeNull();
+    expect(slicesAfter[1].cellType).toBe('secret_cache');
+
+    // Coleta o tesouro secreto
+    const cacheResult = map.moveForward(dungeon);
+    expect(cacheResult.outcome).toBe('secret_cache');
+    expect(map.getRawGrid()[secretCache.y][secretCache.x]).toBe('floor');
   });
 
-  it('mantém permanência espacial absoluta das paredes ao virar 90°, desvirar e virar 180°', () => {
+  it('mantém permanência espacial absoluta 360° das paredes e marcos únicos', () => {
     const map = new DungeonMapSystem();
     const dungeon = new DungeonSystem();
     map.generateFloor(1, createSeededRng(42));
@@ -175,6 +392,15 @@ describe('DungeonMapSystem', () => {
     const rightAtStart = northSlices[0].rightFace;
     expect(leftAtStart).not.toBeNull();
     expect(rightAtStart).not.toBeNull();
+
+    // Fog of War inicial: revela start e encruzilhada (5,8), mas mantém topo e alas ocultos
+    const initialMinimap = map.getMinimapSnapshot();
+    expect(initialMinimap.explored[9][5]).toBe(true);
+    expect(initialMinimap.explored[8][5]).toBe(true);
+    expect(initialMinimap.explored[8][4]).toBe(true);
+    expect(initialMinimap.explored[8][6]).toBe(true);
+    expect(initialMinimap.explored[2][5]).toBe(false);
+    expect(initialMinimap.explored[1][5]).toBe(false);
 
     // Vira 90° à esquerda (Oeste): a antiga parede esquerda vira exatamente a parede frontal
     map.turnLeft();
@@ -201,10 +427,16 @@ describe('DungeonMapSystem', () => {
     expect(southSlices[1].frontFace?.variant).toBe('landmark_portals');
     expect(southSlices[1].frontFace?.biome).toBe('portal_gallery');
 
-    // Volta para Norte, avança 1 passo para o bioma e vira 180°: o vestíbulo start continua portal_gallery
+    // Volta para Norte, avança 1 passo para a encruzilhada (5,8) e vira 180°: vestíbulo start continua portal_gallery
     map.turnRight();
     map.turnRight();
     expect(map.moveForward(dungeon, () => 0.5).outcome).toBe('moved');
+    // Em (5,8) olhando Norte: encruzilhada em T (parede à frente, corredor aberto esquerda e direita)
+    const forkSlices = map.getVisibleSlice(3);
+    expect(forkSlices[0].leftWall).toBe(false);
+    expect(forkSlices[0].rightWall).toBe(false);
+    expect(forkSlices[1].isWall).toBe(true);
+
     map.turnRight();
     map.turnRight();
     const lookingBack = map.getVisibleSlice(3);

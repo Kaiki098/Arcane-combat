@@ -1,3 +1,4 @@
+import { DUNGEON_CONFIG } from '../systems/DungeonSystem';
 import type { EventBus } from '../systems/EventBus';
 import type { GrimoireStore } from '../systems/GrimoireStore';
 import type { ProfileStore } from '../systems/ProfileStore';
@@ -13,6 +14,7 @@ export class ProgressionScreen {
   private readonly xpBarFillEl: HTMLElement;
   private readonly statRunsEl: HTMLElement;
   private readonly statBestEl: HTMLElement;
+  private readonly statVictoriesEl: HTMLElement;
   private readonly statRecipesEl: HTMLElement;
   private readonly elementsTrackEl: HTMLElement;
   private readonly challengesEl: HTMLElement;
@@ -37,6 +39,7 @@ export class ProgressionScreen {
     this.xpBarFillEl = document.getElementById('prog-xp-fill') as HTMLElement;
     this.statRunsEl = document.getElementById('prog-stat-runs') as HTMLElement;
     this.statBestEl = document.getElementById('prog-stat-best') as HTMLElement;
+    this.statVictoriesEl = document.getElementById('prog-stat-victories') as HTMLElement;
     this.statRecipesEl = document.getElementById('prog-stat-recipes') as HTMLElement;
     this.elementsTrackEl = document.getElementById('prog-elements-track') as HTMLElement;
     this.challengesEl = document.getElementById('prog-challenges') as HTMLElement;
@@ -102,7 +105,8 @@ export class ProgressionScreen {
     this.xpBarFillEl.style.width = `${Math.round(levelInfo.progressFraction * 100)}%`;
 
     this.statRunsEl.textContent = String(snap.runs).padStart(2, '0');
-    this.statBestEl.textContent = String(snap.bestRoom).padStart(2, '0');
+    this.statBestEl.textContent = `${snap.bestFloor} / ${DUNGEON_CONFIG.TOTAL_FLOORS}`;
+    this.statVictoriesEl.textContent = String(snap.victories).padStart(2, '0');
     this.statRecipesEl.textContent = `${discovered} / ${totalRecipes}`;
 
     const elementCards: Array<{
@@ -124,7 +128,7 @@ export class ProgressionScreen {
         name: 'Gelo',
         status: unlockedSet.has('ice') ? 'DESPERTADO' : 'PRÓXIMO DESPERTAR',
         statusClass: unlockedSet.has('ice') ? 'unlocked' : 'next-ice',
-        desc: 'Conclua a Sala 1 na incursão.',
+        desc: 'Vença o 1º encontro na Estufa (Andar 1).',
       },
       {
         element: 'lightning',
@@ -139,7 +143,7 @@ export class ProgressionScreen {
           : unlockedSet.has('ice')
             ? 'next-lightning'
             : 'locked',
-        desc: 'Conclua a Sala 2 na incursão.',
+        desc: 'Derrote a Guardiã do Andar 1 (Dona Mandrágora).',
       },
     ];
 
@@ -161,6 +165,9 @@ export class ProgressionScreen {
     );
     const recipesCurrent = Math.min(discovered, snap.challenges.recipes.target);
     const recipesPct = Math.round((recipesCurrent / snap.challenges.recipes.target) * 100);
+    const towerPct = Math.round(
+      (snap.challenges.towerVictory.current / snap.challenges.towerVictory.target) * 100,
+    );
 
     this.challengesEl.innerHTML = `
       <div class="prog-challenge">
@@ -182,27 +189,44 @@ export class ProgressionScreen {
         </div>
         <div class="prog-bar-track"><div class="prog-bar-fill gold" style="width:${recipesPct}%"></div></div>
       </div>
+
+      <div class="prog-challenge">
+        <div class="prog-challenge-eyebrow">CONQUISTADOR DA TORRE</div>
+        <div class="prog-challenge-title">Vença os ${DUNGEON_CONFIG.TOTAL_FLOORS} andares da Torre</div>
+        <div class="prog-challenge-meta">
+          <span>${snap.challenges.towerVictory.current} / ${snap.challenges.towerVictory.target}</span>
+          <span class="prog-xp-gain">${snap.challenges.towerVictory.completed ? 'CONCLUÍDO' : `+${snap.challenges.towerVictory.rewardXp} XP`}</span>
+        </div>
+        <div class="prog-bar-track"><div class="prog-bar-fill gold" style="width:${towerPct}%"></div></div>
+      </div>
     `;
 
     // Card lateral PRÓXIMO DESBLOQUEIO
     let nextElement: SpellElement = 'ice';
     let nextTitle = 'O despertar do Gelo';
     let nextDesc = 'Um novo selo. Novas combinações. Controle o ritmo da batalha com o frio.';
-    let goalLabel = 'Concluir a Sala 1';
-    let goalProgressText = `${Math.min(snap.bestRoom, 1)} / 1 sala`;
+    let goalLabel = '1º encontro (Estufa)';
+    let goalProgressText = `${Math.min(snap.bestRoom, 1)} / 1 combate`;
     let goalPct = Math.min(100, snap.bestRoom * 100);
 
     if (unlockedSet.has('ice') && !unlockedSet.has('lightning')) {
       nextElement = 'lightning';
       nextTitle = 'A fúria do Raio';
-      nextDesc = 'Domine a eletricidade arcana para atordoar inimigos e liberar combos de 3 selos.';
-      goalLabel = 'Concluir a Sala 2';
-      goalProgressText = `${Math.min(snap.bestRoom, 2)} / 2 salas`;
+      nextDesc = 'Derrote a Guardiã do Andar 1 para dominar a eletricidade e combos de 3 selos.';
+      goalLabel = 'Guardiã do Andar 1';
+      goalProgressText = `${Math.min(snap.bestRoom, 2)} / 2 combates`;
       goalPct = Math.min(100, Math.round((Math.min(snap.bestRoom, 2) / 2) * 100));
+    } else if (unlockedSet.has('lightning') && snap.victories === 0) {
+      nextElement = 'lightning';
+      nextTitle = 'Conquistar a Torre';
+      nextDesc = 'Vença os Guardiões da Estufa, da Forja e da Biblioteca para completar a Torre do Desatino.';
+      goalLabel = 'Andares alcançados';
+      goalProgressText = `${Math.min(snap.bestFloor, DUNGEON_CONFIG.TOTAL_FLOORS)} / ${DUNGEON_CONFIG.TOTAL_FLOORS} andares`;
+      goalPct = Math.min(100, Math.round((snap.bestFloor / DUNGEON_CONFIG.TOTAL_FLOORS) * 100));
     } else if (unlockedSet.has('lightning')) {
       nextElement = 'fire';
       nextTitle = 'Mestre do Grimório';
-      nextDesc = 'Todos os 3 selos já foram despertados! Desvende as 12 receitas arcanas na masmorra.';
+      nextDesc = 'A Torre foi conquistada! Desvende todas as 12 receitas arcanas na masmorra.';
       goalLabel = 'Receitas descobertas';
       goalProgressText = `${discovered} / ${totalRecipes} receitas`;
       goalPct = Math.round((discovered / totalRecipes) * 100);

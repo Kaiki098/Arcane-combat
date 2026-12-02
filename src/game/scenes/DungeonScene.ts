@@ -5,7 +5,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../../config/constants';
 import { SEAL_CONFIG, SEAL_DEFINITIONS } from '../../config/seals';
 import { CombatSystem } from '../../systems/CombatSystem';
 import { DungeonMapSystem } from '../../systems/DungeonMapSystem';
-import { DungeonSystem } from '../../systems/DungeonSystem';
+import { DUNGEON_CONFIG, DungeonSystem, isFinalFloor } from '../../systems/DungeonSystem';
 import type { EventBus } from '../../systems/EventBus';
 import type { GameState } from '../../systems/GameState';
 import type { GrimoireStore } from '../../systems/GrimoireStore';
@@ -441,6 +441,8 @@ export class DungeonScene extends Phaser.Scene {
     this.isStepping = false;
 
     this.dungeonMap.generateFloor(floor);
+    this.profile.recordFloorReached(floor);
+    this.eventBus.emit('profile:changed', undefined);
     this.gameState.setLocation(floor, 1);
     this.gameState.refillCharges();
     this.gameState.setSealState([], null);
@@ -450,7 +452,7 @@ export class DungeonScene extends Phaser.Scene {
     this.setPhase('exploring');
     this.renderExplorationView(0, 0, this.time.now);
     const biomeName = BIOME_THEMES[getBiomeForFloor(floor)].name.toUpperCase();
-    this.showRoomBanner(`ANDAR ${floor} — ${biomeName}`);
+    this.showRoomBanner(`ANDAR ${floor}/${DUNGEON_CONFIG.TOTAL_FLOORS} — ${biomeName}`);
   }
 
   private setupExplorationKeyboard(): void {
@@ -508,13 +510,23 @@ export class DungeonScene extends Phaser.Scene {
       return;
     }
 
+    if (result.outcome === 'door_locked') {
+      this.cameras.main.shake(110, 0.005);
+      this.showToast('Portão selado — encontre a Chave Arcana neste andar', '#fbbf24');
+      return;
+    }
+
     if (result.outcome === 'turned') {
       const dir = action === 'turn_left' ? 1 : -1;
       this.playTurnTransition(dir);
       return;
     }
 
-    // Passo válido (moved, shrine, chest, encounter ou boss)
+    if (result.outcome === 'secret_revealed') {
+      this.cameras.main.shake(100, 0.004);
+    }
+
+    // Passo válido (moved, shrine, chest, key, door_unlocked, secret_revealed, secret_cache, exit, encounter ou boss)
     this.playStepTransition(() => {
       if (result.outcome === 'shrine') {
         this.gameState.healFraction(0.2);
@@ -524,6 +536,23 @@ export class DungeonScene extends Phaser.Scene {
         this.gameState.addScore(150, 0);
         this.showToast('Baú Arcano: +150 pts!', '#ffd54f');
         this.emitState();
+      } else if (result.outcome === 'key_collected') {
+        this.showRoomBanner('CHAVE ARCANA OBTIDA!\nO Portão do Guardião pode ser aberto');
+        this.emitState();
+      } else if (result.outcome === 'door_unlocked') {
+        this.showRoomBanner('PORTÃO RÚNICO DESTRANCADO!\nO Guardião aguarda à frente');
+        this.emitState();
+      } else if (result.outcome === 'secret_revealed') {
+        this.showToast('Passagem secreta descoberta!', '#68f2b8');
+        this.emitState();
+      } else if (result.outcome === 'secret_cache') {
+        this.claimSecretCacheReward();
+      } else if (result.outcome === 'floor_exit') {
+        if (isFinalFloor(this.currentFloor)) {
+          this.completeRunVictory();
+        } else {
+          this.enterFloor(this.currentFloor + 1);
+        }
       } else if (
         (result.outcome === 'encounter' || result.outcome === 'boss') &&
         result.room
@@ -531,6 +560,39 @@ export class DungeonScene extends Phaser.Scene {
         this.startRoomCombat(result.room);
       }
     });
+  }
+
+  private claimSecretCacheReward(): void {
+    this.gameState.addScore(250, 0);
+    const unlocked = this.progression.getUnlockedSeals();
+    const entries = this.grimoire.listEntries();
+    const hintableUnlocked = entries.filter(
+      (entry) =>
+        !entry.discovered &&
+        entry.sealCount >= 2 &&
+        entry.revealedSeals.length < entry.sealCount - 1 &&
+        entry.recipe.seals.every((s) => unlocked.has(s)),
+    );
+    const hintableAny =
+      hintableUnlocked.length > 0
+        ? hintableUnlocked
+        : entries.filter(
+            (entry) =>
+              !entry.discovered &&
+              entry.sealCount >= 2 &&
+              entry.revealedSeals.length < entry.sealCount - 1,
+          );
+
+    if (hintableAny.length > 0) {
+      const picked = hintableAny[Math.floor(Math.random() * hintableAny.length)];
+      this.grimoire.revealHint(picked.recipe.id);
+      this.eventBus.emit('grimoire:changed', undefined);
+      this.showRoomBanner('TESOURO SECRETO!\n+1 Dica no Grimório • +250 pts');
+    } else {
+      this.gameState.healFraction(0.25);
+      this.showRoomBanner('TESOURO SECRETO!\n+25% Vida • +250 pts');
+    }
+    this.emitState();
   }
 
   private playTurnTransition(dir: 1 | -1): void {
@@ -600,31 +662,58 @@ export class DungeonScene extends Phaser.Scene {
     this.renderExplorationView(0, 0, this.time.now, 0);
     this.showRoomBanner(
       room.isBossRoom
-        ? `ANDAR ${room.floor} — GUARDIÃO DA SALA!`
-        : `ANDAR ${room.floor} • SALA ${room.roomNumber}/${room.totalRoomsInFloor}`,
+        ? isFinalFloor(room.floor)
+          ? `ANDAR ${room.floor}/${DUNGEON_CONFIG.TOTAL_FLOORS} — GUARDIÃO FINAL!`
+          : `ANDAR ${room.floor}/${DUNGEON_CONFIG.TOTAL_FLOORS} — GUARDIÃO DO ANDAR!`
+        : `ANDAR ${room.floor}/${DUNGEON_CONFIG.TOTAL_FLOORS} • ENCONTRO ${room.roomNumber}/${room.totalRoomsInFloor}`,
     );
   }
 
   private onRoomCleared(): void {
-    this.setPhase('reward');
     const roomNumber = this.gameState.getSnapshot().roomNumber;
-    this.profile.recordRoomCleared(roomNumber);
+    this.profile.recordRoomCleared(roomNumber, this.currentFloor);
     this.eventBus.emit('profile:changed', undefined);
 
+    // No Guardião Final (Andar 3), dispensa draft de cartas e abre o Portal da Vitória
+    if (this.inBossEncounter && isFinalFloor(this.currentFloor)) {
+      this.inBossEncounter = false;
+      this.dungeonMap.markCurrentCellCleared();
+      this.gameState.setMinimap(this.dungeonMap.getMinimapSnapshot());
+      this.setPhase('exploring');
+      this.renderExplorationView(0, 0);
+      this.showRoomBanner('GUARDIÃO FINAL DERROTADO!\nEntre no Portal à frente para conquistar a Torre');
+      return;
+    }
+
+    this.setPhase('reward');
     const offer = this.progression.onRoomCleared(this.grimoire);
     const current = this.latestVision;
     const initialGesture: RecognizedGesture =
       current?.handDetected ? current.stableGesture : 'none';
+    const isBossRoom = this.inBossEncounter;
 
     this.time.delayedCall(450, () => {
       if (this.gameState.getSnapshot().isGameOver) return;
       this.eventBus.emit('reward:offer', {
         mode: offer.mode,
         cards: offer.cards,
+        floor: this.currentFloor,
         roomNumber,
+        totalRoomsInFloor: DUNGEON_CONFIG.ROOMS_PER_FLOOR,
+        isBossRoom,
         initialGesture,
       });
     });
+  }
+
+  private completeRunVictory(): void {
+    this.gameState.markVictory();
+    this.profile.recordVictory(DUNGEON_CONFIG.TOTAL_FLOORS);
+    this.eventBus.emit('profile:changed', undefined);
+    const snap = this.gameState.getSnapshot();
+    this.emitState();
+    this.eventBus.emit('game:over', snap);
+    this.scene.start('GameOverScene', snap);
   }
 
   private handleRewardChosen(card: RewardCard): void {
@@ -647,14 +736,17 @@ export class DungeonScene extends Phaser.Scene {
     }
 
     this.time.delayedCall(0, () => {
-      this.showRoomBanner(effect.message);
-      if (this.inBossEncounter) {
-        this.enterFloor(this.currentFloor + 1);
+      const defeatedBoss = this.inBossEncounter;
+      this.inBossEncounter = false;
+      this.dungeonMap.markCurrentCellCleared();
+      this.gameState.setMinimap(this.dungeonMap.getMinimapSnapshot());
+      this.setPhase('exploring');
+      this.renderExplorationView(0, 0);
+
+      if (defeatedBoss) {
+        this.showRoomBanner('GUARDIÃO DERROTADO!\nEntre no Portal à frente ou explore o andar');
       } else {
-        this.dungeonMap.markCurrentCellCleared();
-        this.gameState.setMinimap(this.dungeonMap.getMinimapSnapshot());
-        this.setPhase('exploring');
-        this.renderExplorationView(0, 0);
+        this.showRoomBanner(effect.message);
       }
     });
   }

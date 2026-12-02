@@ -248,7 +248,7 @@ export class BiomeRenderer {
       }
 
       if (i > 0) {
-        this.drawDistantFeature(g, slice, f1, i);
+        this.drawDistantFeature(g, slice, f1, i, timeMs);
       }
     }
   }
@@ -448,6 +448,12 @@ export class BiomeRenderer {
         break;
       case 'landmark_boss':
         this.drawLandmarkBoss(g, quad, spec.biome, shade, timeMs, clip);
+        break;
+      case 'boss_door':
+        this.drawBossDoorFace(g, quad, spec, shade, timeMs, clip);
+        break;
+      case 'secret_cracked':
+        this.drawSecretCrackedWall(g, quad, spec, shade, timeMs, clip);
         break;
     }
 
@@ -708,6 +714,90 @@ export class BiomeRenderer {
     }
   }
 
+  /** Portão Rúnico que protege a sala do Guardião até ser aberto com a Chave Arcana. */
+  private drawBossDoorFace(
+    g: Phaser.GameObjects.Graphics,
+    quad: WallQuad,
+    spec: WallFaceSpec,
+    shade: number,
+    timeMs: number,
+    clip: UClip,
+  ): void {
+    const theme = BIOME_THEMES[spec.biome];
+    const pulse = (0.72 + 0.25 * Math.sin(timeMs * 0.005)) * shade;
+
+    // Moldura de pedra escura e folhas metálicas do portão
+    g.fillStyle(0x140d22, 1);
+    this.fillUV(g, quad, 0.14, 0.1, 0.86, 0.91, clip);
+    g.fillStyle(0x281c3f, shade);
+    this.fillUV(g, quad, 0.2, 0.16, 0.8, 0.91, clip);
+
+    // Arco e colunas douradas reforçadas
+    g.fillStyle(0xc9a24b, 0.9 * shade);
+    this.fillUV(g, quad, 0.14, 0.1, 0.86, 0.16, clip);
+    this.fillUV(g, quad, 0.14, 0.1, 0.2, 0.91, clip);
+    this.fillUV(g, quad, 0.8, 0.1, 0.86, 0.91, clip);
+
+    // Divisão central e grades verticais
+    g.fillStyle(0x100a1c, 1);
+    this.fillUV(g, quad, 0.485, 0.16, 0.515, 0.91, clip);
+    for (const barU of [0.3, 0.4, 0.6, 0.7]) {
+      g.fillStyle(0x3f2d5e, shade);
+      this.fillUV(g, quad, barU - 0.015, 0.18, barU + 0.015, 0.89, clip);
+    }
+
+    // Travessas horizontais rúnicas
+    g.fillStyle(0xc9a24b, 0.75 * shade);
+    this.fillUV(g, quad, 0.2, 0.34, 0.8, 0.38, clip);
+    this.fillUV(g, quad, 0.2, 0.68, 0.8, 0.72, clip);
+
+    // Fechadura / Selo central brilhando com aura do bioma e ouro
+    g.fillStyle(theme.accentHex, pulse * 0.45);
+    this.fillUV(g, quad, 0.39, 0.41, 0.61, 0.63, clip);
+    g.fillStyle(0xf8cd72, pulse);
+    this.fillUV(g, quad, 0.43, 0.44, 0.57, 0.6, clip);
+    g.fillStyle(0x140d22, 1);
+    this.fillUV(g, quad, 0.475, 0.48, 0.525, 0.53, clip);
+    this.fillUV(g, quad, 0.485, 0.52, 0.515, 0.575, clip);
+  }
+
+  /** Parede secreta rachada: parece alvenaria normal mas deixa vazar fios discretos de luz arcana. */
+  private drawSecretCrackedWall(
+    g: Phaser.GameObjects.Graphics,
+    quad: WallQuad,
+    spec: WallFaceSpec,
+    shade: number,
+    timeMs: number,
+    clip: UClip,
+  ): void {
+    this.drawPlainMasonryDetails(g, quad, spec, shade, clip);
+
+    const theme = BIOME_THEMES[spec.biome];
+    const shimmer = (0.45 + 0.35 * Math.sin(timeMs * 0.0045 + spec.seed)) * shade;
+
+    // Fenda escura principal em degraus (estilo pixel-art)
+    g.fillStyle(0x090512, 0.95);
+    this.fillUV(g, quad, 0.47, 0.22, 0.51, 0.38, clip);
+    this.fillUV(g, quad, 0.5, 0.36, 0.55, 0.52, clip);
+    this.fillUV(g, quad, 0.45, 0.5, 0.51, 0.68, clip);
+    this.fillUV(g, quad, 0.49, 0.66, 0.54, 0.8, clip);
+    // Ramificação lateral curta da rachadura
+    this.fillUV(g, quad, 0.37, 0.48, 0.46, 0.52, clip);
+    this.fillUV(g, quad, 0.54, 0.42, 0.63, 0.46, clip);
+
+    // Fio sutil de luz arcana vazando pela fenda
+    g.fillStyle(theme.accentHex, shimmer);
+    this.fillUV(g, quad, 0.482, 0.24, 0.5, 0.37, clip);
+    this.fillUV(g, quad, 0.512, 0.38, 0.535, 0.51, clip);
+    this.fillUV(g, quad, 0.468, 0.52, 0.495, 0.66, clip);
+    this.fillUV(g, quad, 0.502, 0.67, 0.525, 0.78, clip);
+
+    // Pequeno ponto dourado no núcleo da fissura
+    g.fillStyle(0xfef08a, shimmer * 0.9);
+    this.fillUV(g, quad, 0.49, 0.49, 0.52, 0.53, clip);
+  }
+
+
   private drawBookshelfSection(
     g: Phaser.GameObjects.Graphics,
     quad: WallQuad,
@@ -774,12 +864,16 @@ export class BiomeRenderer {
     slice: VisibleSlice,
     f1: FrameRect,
     depth: number,
+    timeMs: number,
   ): void {
     if (
       slice.cellType !== 'encounter' &&
       slice.cellType !== 'boss' &&
       slice.cellType !== 'shrine' &&
-      slice.cellType !== 'chest'
+      slice.cellType !== 'chest' &&
+      slice.cellType !== 'key' &&
+      slice.cellType !== 'exit' &&
+      slice.cellType !== 'secret_cache'
     ) {
       return;
     }
@@ -813,15 +907,65 @@ export class BiomeRenderer {
       g.fillRect(cx - Math.round(s * 0.36), cy - s * 1.1, Math.round(s * 0.72), s);
       g.fillStyle(0xd1fae5, 1);
       g.fillRect(cx - Math.round(s * 0.14), cy - s * 0.9, Math.round(s * 0.28), Math.round(s * 0.55));
-    } else if (slice.cellType === 'chest') {
-      const w = Math.round(46 * scale);
-      const h = Math.round(30 * scale);
-      g.fillStyle(0x78350f, 1);
+    } else if (slice.cellType === 'chest' || slice.cellType === 'secret_cache') {
+      const isSecret = slice.cellType === 'secret_cache';
+      const w = Math.round((isSecret ? 52 : 46) * scale);
+      const h = Math.round((isSecret ? 34 : 30) * scale);
+      if (isSecret) {
+        const pulse = 0.22 + 0.12 * Math.sin(timeMs * 0.006);
+        g.fillStyle(0x68f2b8, pulse);
+        g.fillCircle(cx, cy - h * 0.6, Math.round(w * 0.85));
+      }
+      g.fillStyle(isSecret ? 0x3b1d5a : 0x78350f, 1);
       g.fillRect(cx - w / 2, cy - h, w, h);
-      g.lineStyle(2, 0xfbbf24, 1);
+      g.lineStyle(2, isSecret ? 0x68f2b8 : 0xfbbf24, 1);
       g.strokeRect(cx - w / 2, cy - h, w, h);
-      g.fillStyle(0xfef08a, 1);
+      g.fillStyle(isSecret ? 0xfef08a : 0xfef08a, 1);
       g.fillRect(cx - 4, cy - h * 0.55, 8, 6);
+    } else if (slice.cellType === 'key') {
+      const bob = Math.sin(timeMs * 0.0055) * 6 * scale;
+      const pedW = Math.round(36 * scale);
+      const pedH = Math.round(20 * scale);
+      // Pedestal de pedra
+      g.fillStyle(0x2d2148, 1);
+      g.fillRect(cx - pedW / 2, cy - pedH, pedW, pedH);
+      g.lineStyle(2, 0xc9a24b, 0.9);
+      g.strokeRect(cx - pedW / 2, cy - pedH, pedW, pedH);
+
+      // Chave Arcana flutuante
+      const ky = Math.round(cy - pedH - 22 * scale + bob);
+      const kr = Math.max(4, Math.round(11 * scale));
+      g.fillStyle(0xfde047, 0.25);
+      g.fillCircle(cx, ky, kr * 2.1);
+      g.lineStyle(Math.max(2, Math.round(3 * scale)), 0xfde047, 1);
+      g.strokeCircle(cx, ky - kr * 0.6, kr * 0.72);
+      g.fillStyle(0xf8cd72, 1);
+      const shaftW = Math.max(3, Math.round(5 * scale));
+      const shaftH = Math.max(8, Math.round(20 * scale));
+      g.fillRect(cx - shaftW / 2, ky, shaftW, shaftH);
+      g.fillRect(cx + shaftW / 2, ky + Math.round(shaftH * 0.45), Math.max(3, Math.round(7 * scale)), Math.max(2, Math.round(4 * scale)));
+      g.fillRect(cx + shaftW / 2, ky + Math.round(shaftH * 0.75), Math.max(2, Math.round(5 * scale)), Math.max(2, Math.round(4 * scale)));
+    } else if (slice.cellType === 'exit') {
+      const pulse = 0.72 + 0.22 * Math.sin(timeMs * 0.0055);
+      const pw = Math.round(78 * scale);
+      const ph = Math.round(118 * scale);
+      const py = cy - ph;
+      // Halo externo menta/turquesa
+      g.fillStyle(0x68f2b8, 0.22 * pulse);
+      g.fillCircle(cx, cy - ph * 0.52, Math.round(pw * 0.85));
+      // Moldura dourada do portal
+      g.fillStyle(0xf8cd72, 0.92);
+      g.fillRect(cx - pw / 2, py, pw, ph);
+      // Vórtice interno ciano -> índigo
+      const pad = Math.max(4, Math.round(8 * scale));
+      g.fillStyle(0x5de2e7, pulse);
+      g.fillRect(cx - pw / 2 + pad, py + pad, pw - pad * 2, ph - pad);
+      const innerPad = Math.max(8, Math.round(18 * scale));
+      g.fillStyle(0x162847, 0.95);
+      g.fillRect(cx - pw / 2 + innerPad, py + innerPad, pw - innerPad * 2, ph - innerPad);
+      // Núcleo pulsante
+      g.fillStyle(0xfef08a, pulse);
+      g.fillCircle(cx, cy - ph * 0.5, Math.max(4, Math.round(12 * scale)));
     }
   }
 

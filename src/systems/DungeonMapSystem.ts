@@ -5,9 +5,12 @@ import type {
   DungeonCellType,
   DungeonMinimapSnapshot,
 } from '../types/game';
+import { DUNGEON_CONFIG } from './DungeonSystem';
 import type { DungeonRoom, DungeonSystem } from './DungeonSystem';
 
-export const DUNGEON_GRID_SIZE = 9;
+export const DUNGEON_GRID_SIZE = 11;
+export const DUNGEON_START_X = 5;
+export const DUNGEON_START_Y = 9;
 
 export type WallVariant =
   | 'plain'
@@ -15,7 +18,9 @@ export type WallVariant =
   | 'detail_a'
   | 'detail_b'
   | 'landmark_portals'
-  | 'landmark_boss';
+  | 'landmark_boss'
+  | 'boss_door'
+  | 'secret_cracked';
 
 /** Aparência imutável de uma face específica de parede no mundo ("x,y,face"). */
 export interface WallFaceSpec {
@@ -55,7 +60,13 @@ export type MoveOutcome =
   | 'encounter'
   | 'boss'
   | 'shrine'
-  | 'chest';
+  | 'chest'
+  | 'key_collected'
+  | 'door_locked'
+  | 'door_unlocked'
+  | 'secret_revealed'
+  | 'secret_cache'
+  | 'floor_exit';
 
 export interface MoveResult {
   outcome: MoveOutcome;
@@ -74,6 +85,9 @@ const DIRECTION_DELTA: Record<CardinalDirection, { dx: number; dy: number }> = {
   west: { dx: -1, dy: 0 },
 };
 
+const LEFT_WING_X = 3;
+const RIGHT_WING_X = 7;
+
 function oppositeDirection(dir: CardinalDirection): CardinalDirection {
   const idx = DIRECTION_ORDER.indexOf(dir);
   return DIRECTION_ORDER[(idx + 2) % 4];
@@ -87,82 +101,166 @@ function wallFaceKey(x: number, y: number, face: CardinalDirection): string {
   return `${x},${y},${face}`;
 }
 
+/** Células que bloqueiam linha de visão 2.5D e Fog of War até serem abertas. */
+export function isOpaqueCell(cell: DungeonCellType): boolean {
+  return cell === 'wall' || cell === 'boss_door' || cell === 'secret_wall';
+}
+
 export class DungeonMapSystem {
   private readonly size = DUNGEON_GRID_SIZE;
   private cells: DungeonCellType[][] = createEmptyGrid(this.size, 'wall');
   private explored: boolean[][] = createEmptyGrid(this.size, false);
   private wallFaces = new Map<string, WallFaceSpec>();
-  private playerX = 4;
-  private playerY = 7;
+  private playerX = DUNGEON_START_X;
+  private playerY = DUNGEON_START_Y;
   private direction: CardinalDirection = 'north';
   private floor = 1;
   private roomsClearedInFloor = 0;
+  private hasFloorKey = false;
+  private bossDefeated = false;
 
+  /**
+   * Gera um andar 11×11 com rotas ramificadas (Alas Oeste e Leste), loop central,
+   * Portão Rúnico selado pela Chave Arcana, 1 passagem secreta e Portal de Ascensão.
+   * Mantém corredores de 1 tile (zero blocos 2×2 abertos) para fidelidade total em 2.5D.
+   */
   public generateFloor(floorNumber: number, randomFn: () => number = Math.random): void {
     this.floor = Math.max(1, floorNumber);
     this.roomsClearedInFloor = 0;
+    this.hasFloorKey = false;
+    this.bossDefeated = false;
     this.cells = createEmptyGrid(this.size, 'wall');
     this.explored = createEmptyGrid(this.size, false);
     this.wallFaces.clear();
 
-    // Espinha dorsal controlada do sul (y=7) ao norte (y=1) com curvas suaves
-    let curX = 4;
-    this.playerX = curX;
-    this.playerY = 7;
+    this.playerX = DUNGEON_START_X;
+    this.playerY = DUNGEON_START_Y;
     this.direction = 'north';
 
-    const spineByY = new Map<number, number>();
-    spineByY.set(7, curX);
-    this.cells[7][curX] = 'start';
+    // 1. Vestíbulo inicial (Galeria dos Portais) e corredor norte do Guardião
+    this.cells[9][5] = 'start';
+    this.cells[3][5] = 'boss_door';
+    this.cells[2][5] = 'boss';
+    this.cells[1][5] = 'exit';
 
-    for (let y = 6; y >= 1; y--) {
-      const roll = randomFn();
-      let nextX = curX;
-      if (y > 1 && y < 6) {
-        if (roll < 0.32 && curX > 2) {
-          nextX = curX - 1;
-        } else if (roll > 0.68 && curX < 6) {
-          nextX = curX + 1;
-        }
+    // 2. Circuito principal de 1 tile: bifurcação sul (y=8), loop central (y=6), convergência norte (y=4)
+    for (let x = LEFT_WING_X; x <= RIGHT_WING_X; x++) {
+      this.cells[8][x] = 'floor';
+      this.cells[6][x] = 'floor';
+      this.cells[4][x] = 'floor';
+    }
+
+    // Alas verticais conectando y=8 até y=4 (sem blocos 2×2 pois x=4,5,6 permanecem parede em y=7 e y=5)
+    for (let y = 4; y <= 8; y++) {
+      this.cells[y][LEFT_WING_X] = 'floor';
+      this.cells[y][RIGHT_WING_X] = 'floor';
+    }
+
+    // 3. Alcova da Chave Arcana: 1 encontro comum obrigatório (Sala 1/2) guardando a Chave
+    // na ala sorteada; a ala oposta fica livre para exploração (Altar, Baú e Parede Secreta).
+    const keyOnWest = randomFn() < 0.5;
+    const keyY = randomFn() < 0.65 ? 5 : 4;
+    if (keyOnWest) {
+      this.cells[keyY][2] = 'encounter';
+      this.cells[keyY][1] = 'key';
+    } else {
+      this.cells[keyY][8] = 'encounter';
+      this.cells[keyY][9] = 'key';
+    }
+
+    // 5. Câmara Secreta no lado oposto à Chave (altura sorteada entre y=4, 5 ou 6)
+    const secretOptions = [4, 5, 6] as const;
+    const secretY = secretOptions[Math.floor(randomFn() * secretOptions.length)] ?? 5;
+    const secretOnWest = !keyOnWest;
+    if (secretOnWest) {
+      this.cells[secretY][2] = 'secret_wall';
+      this.cells[secretY][1] = 'secret_cache';
+    } else {
+      this.cells[secretY][8] = 'secret_wall';
+      this.cells[secretY][9] = 'secret_cache';
+    }
+
+    // 6. Pontos de interesse (Altar e Baú) distribuídos com variação controlada sem criar blocos 2×2
+    const sideBranchCandidates: Array<{ side: 'west' | 'east'; y: number }> = [
+      { side: 'west', y: 8 },
+      { side: 'east', y: 8 },
+    ];
+    // Se a câmara secreta ficou em y=6, y=4 no lado dela está separado por parede (y=5) e fica livre
+    if (secretY === 6) {
+      sideBranchCandidates.push({ side: secretOnWest ? 'west' : 'east', y: 4 });
+    }
+    // Se a chave ficou em y=4, y=6 no lado dela está separado por parede (y=5) e fica livre
+    if (keyY === 4) {
+      sideBranchCandidates.push({ side: keyOnWest ? 'west' : 'east', y: 6 });
+    }
+
+    // Embaralha candidatos de ramais laterais
+    for (let i = sideBranchCandidates.length - 1; i > 0; i--) {
+      const j = Math.floor(randomFn() * (i + 1));
+      [sideBranchCandidates[i], sideBranchCandidates[j]] = [
+        sideBranchCandidates[j],
+        sideBranchCandidates[i],
+      ];
+    }
+
+    const shrineInLoopCenter = randomFn() < 0.6;
+    if (shrineInLoopCenter) {
+      this.cells[6][5] = 'shrine';
+      const chestSlot = sideBranchCandidates[0];
+      if (chestSlot) {
+        this.carveExternalAlcove(chestSlot.side, chestSlot.y, 'chest', randomFn);
       }
-
-      if (nextX !== curX) {
-        this.cells[y + 1][nextX] =
-          this.cells[y + 1][nextX] === 'wall' ? 'floor' : this.cells[y + 1][nextX];
+    } else {
+      const shrineSlot = sideBranchCandidates[0];
+      const chestSlot = sideBranchCandidates[1];
+      if (shrineSlot) {
+        this.carveExternalAlcove(shrineSlot.side, shrineSlot.y, 'shrine', randomFn);
+      } else {
+        this.cells[6][5] = 'shrine';
       }
-
-      curX = nextX;
-      spineByY.set(y, curX);
-      this.cells[y][curX] = 'floor';
+      if (chestSlot) {
+        this.carveExternalAlcove(chestSlot.side, chestSlot.y, 'chest', randomFn);
+      } else {
+        this.cells[6][5] = 'chest';
+      }
     }
 
-    // Encontros principais (3 encontros + 1 boss = 4 salas por andar)
-    const encounterRows = [5, 3, 2];
-    for (const row of encounterRows) {
-      const ex = spineByY.get(row) ?? 4;
-      this.cells[row][ex] = 'encounter';
-    }
-
-    const bossX = spineByY.get(1) ?? 4;
-    this.cells[1][bossX] = 'boss';
-
-    // 1 a 2 ramificações laterais curtas com santuário de cura ou baú arcano
-    this.carveSideBranch(4, spineByY.get(4) ?? 4, randomFn() < 0.5 ? -1 : 1, 'shrine', randomFn);
-    if (randomFn() < 0.75) {
-      this.carveSideBranch(6, spineByY.get(6) ?? 4, randomFn() < 0.5 ? -1 : 1, 'chest', randomFn);
-    }
-
-    // Pré-gera todas as faces de parede expostas para permanência espacial 100% consistente
-    this.pregenerateWallFaces(bossX, randomFn);
+    // 7. Pré-gera todas as faces de parede, porta e parede secreta para permanência 360°
+    this.pregenerateWallFaces(randomFn);
     this.revealAroundPlayer();
   }
 
-  private pregenerateWallFaces(bossX: number, randomFn: () => number): void {
+  private carveExternalAlcove(
+    side: 'west' | 'east',
+    y: number,
+    rewardType: 'shrine' | 'chest',
+    randomFn: () => number,
+  ): void {
+    const length = randomFn() < 0.5 ? 1 : 2;
+    const originX = side === 'west' ? LEFT_WING_X : RIGHT_WING_X;
+    const dirX = side === 'west' ? -1 : 1;
+
+    let lastX = originX;
+    for (let step = 1; step <= length; step++) {
+      const nx = originX + dirX * step;
+      if (nx <= 0 || nx >= this.size - 1) break;
+      if (this.cells[y][nx] !== 'wall') break;
+      this.cells[y][nx] = 'floor';
+      lastX = nx;
+    }
+
+    if (lastX !== originX && this.cells[y][lastX] === 'floor') {
+      this.cells[y][lastX] = rewardType;
+    }
+  }
+
+  private pregenerateWallFaces(randomFn: () => number): void {
     const floorBiome = getBiomeForFloor(this.floor);
 
     for (let y = 0; y < this.size; y++) {
       for (let x = 0; x < this.size; x++) {
-        if (this.cells[y][x] !== 'wall') continue;
+        const cell = this.cells[y][x];
+        if (!isOpaqueCell(cell)) continue;
 
         for (let faceIdx = 0; faceIdx < DIRECTION_ORDER.length; faceIdx++) {
           const face = DIRECTION_ORDER[faceIdx];
@@ -170,36 +268,57 @@ export class DungeonMapSystem {
           const nx = x + delta.dx;
           const ny = y + delta.dy;
 
-          if (!this.inBounds(nx, ny) || this.cells[ny][nx] === 'wall') continue;
-
-          const id = wallFaceKey(x, y, face);
+          if (!this.inBounds(nx, ny)) continue;
           const neighborCell = this.cells[ny][nx];
-          const biome: BiomeId = neighborCell === 'start' ? 'portal_gallery' : floorBiome;
-          const seed = ((x * 73 + y * 151 + faceIdx * 37 + this.floor * 29) & 0x7fffffff) % 1000;
 
-          let variant: WallVariant;
-          if (neighborCell === 'start' && face === 'north') {
-            // Parede sul atrás do início: marco único dos 3 portais da Galeria
-            variant = 'landmark_portals';
-          } else if (nx === bossX && ny === 1 && face === 'south') {
-            // Parede norte atrás do Guardião: marco único do bioma (caldeirão, vitral, portal)
-            variant = 'landmark_boss';
-          } else {
-            const roll = randomFn();
-            if (roll < 0.34) {
-              variant = 'plain';
-            } else if (roll < 0.58) {
-              variant = 'lantern';
-            } else if (roll < 0.8) {
-              variant = 'detail_a';
+          // Para paredes sólidas, pré-gera face voltada para qualquer espaço não-parede
+          // (inclusive boss_door, secret_wall e secret_cache, garantindo faces prontas ao abrir).
+          if (cell === 'wall') {
+            if (neighborCell === 'wall') continue;
+
+            const id = wallFaceKey(x, y, face);
+            const biome: BiomeId = neighborCell === 'start' ? 'portal_gallery' : floorBiome;
+            const seed = ((x * 73 + y * 151 + faceIdx * 37 + this.floor * 29) & 0x7fffffff) % 1000;
+
+            let variant: WallVariant;
+            if (neighborCell === 'start' && face === 'north') {
+              // Parede sul atrás do início: marco único dos 3 portais da Galeria
+              variant = 'landmark_portals';
+            } else if (neighborCell === 'exit' && face === 'south') {
+              // Parede norte atrás do Portal de Ascensão / Guardião: marco único do bioma
+              variant = 'landmark_boss';
             } else {
-              variant = 'detail_b';
+              const roll = randomFn();
+              if (roll < 0.34) {
+                variant = 'plain';
+              } else if (roll < 0.58) {
+                variant = 'lantern';
+              } else if (roll < 0.8) {
+                variant = 'detail_a';
+              } else {
+                variant = 'detail_b';
+              }
             }
+
+            this.wallFaces.set(id, { id, biome, variant, seed });
+            continue;
           }
 
-          this.wallFaces.set(id, { id, biome, variant, seed });
+          // Para Portão Rúnico ou Parede Secreta, gera faces voltadas para corredores abertos
+          if (isOpaqueCell(neighborCell)) continue;
+
+          const id = wallFaceKey(x, y, face);
+          const seed = ((x * 73 + y * 151 + faceIdx * 37 + this.floor * 29) & 0x7fffffff) % 1000;
+          const variant: WallVariant = cell === 'boss_door' ? 'boss_door' : 'secret_cracked';
+          this.wallFaces.set(id, { id, biome: floorBiome, variant, seed });
         }
       }
+    }
+  }
+
+  private clearWallFacesAt(x: number, y: number): void {
+    for (const face of DIRECTION_ORDER) {
+      this.wallFaces.delete(wallFaceKey(x, y, face));
     }
   }
 
@@ -208,36 +327,12 @@ export class DungeonMapSystem {
     const existing = this.wallFaces.get(id);
     if (existing) return existing;
 
-    // Fallback determinístico caso esteja fora dos limites do grid
     return {
       id,
       biome: getBiomeForFloor(this.floor),
       variant: 'plain',
       seed: Math.abs(x * 31 + y * 17) % 1000,
     };
-  }
-
-  private carveSideBranch(
-    y: number,
-    originX: number,
-    dirX: -1 | 1,
-    rewardType: 'shrine' | 'chest',
-    randomFn: () => number,
-  ): void {
-    const length = randomFn() < 0.5 ? 1 : 2;
-    let lastX = originX;
-    for (let step = 1; step <= length; step++) {
-      const nx = originX + dirX * step;
-      if (nx <= 0 || nx >= this.size - 1) break;
-      if (this.cells[y][nx] === 'wall') {
-        this.cells[y][nx] = 'floor';
-      }
-      lastX = nx;
-    }
-
-    if (lastX !== originX && this.cells[y][lastX] === 'floor') {
-      this.cells[y][lastX] = rewardType;
-    }
   }
 
   public getFloor(): number {
@@ -250,6 +345,14 @@ export class DungeonMapSystem {
 
   public getRoomsClearedInFloor(): number {
     return this.roomsClearedInFloor;
+  }
+
+  public hasKey(): boolean {
+    return this.hasFloorKey;
+  }
+
+  public isBossDefeated(): boolean {
+    return this.bossDefeated;
   }
 
   /** Retorna todas as faces de parede pré-geradas do andar atual (útil para testes). */
@@ -323,9 +426,58 @@ export class DungeonMapSystem {
     const nx = this.playerX + delta.dx;
     const ny = this.playerY + delta.dy;
 
-    if (!this.inBounds(nx, ny) || this.cells[ny][nx] === 'wall') {
+    if (!this.inBounds(nx, ny)) {
       return {
         outcome: 'blocked',
+        x: this.playerX,
+        y: this.playerY,
+        direction: this.direction,
+      };
+    }
+
+    const targetCell = this.cells[ny][nx];
+
+    if (targetCell === 'wall') {
+      return {
+        outcome: 'blocked',
+        x: this.playerX,
+        y: this.playerY,
+        direction: this.direction,
+      };
+    }
+
+    // Portão Rúnico: exige a Chave Arcana do andar; ao abrir, avança para a soleira
+    if (targetCell === 'boss_door') {
+      if (!this.hasFloorKey) {
+        return {
+          outcome: 'door_locked',
+          x: this.playerX,
+          y: this.playerY,
+          direction: this.direction,
+        };
+      }
+      this.cells[ny][nx] = 'floor';
+      this.clearWallFacesAt(nx, ny);
+      this.playerX = nx;
+      this.playerY = ny;
+      this.revealAroundPlayer();
+      return {
+        outcome: 'door_unlocked',
+        x: this.playerX,
+        y: this.playerY,
+        direction: this.direction,
+      };
+    }
+
+    // Parede secreta: abre ao empurrar/avançar contra ela e revela a câmara oculta
+    if (targetCell === 'secret_wall') {
+      this.cells[ny][nx] = 'floor';
+      this.clearWallFacesAt(nx, ny);
+      this.playerX = nx;
+      this.playerY = ny;
+      this.revealAroundPlayer();
+      return {
+        outcome: 'secret_revealed',
         x: this.playerX,
         y: this.playerY,
         direction: this.direction,
@@ -336,10 +488,9 @@ export class DungeonMapSystem {
     this.playerY = ny;
     this.revealAroundPlayer();
 
-    const cell = this.cells[ny][nx];
-    if (cell === 'encounter' || cell === 'boss') {
-      const isBoss = cell === 'boss';
-      const roomNumber = isBoss ? 4 : Math.min(3, this.roomsClearedInFloor + 1);
+    if (targetCell === 'encounter' || targetCell === 'boss') {
+      const isBoss = targetCell === 'boss';
+      const roomNumber = isBoss ? DUNGEON_CONFIG.ROOMS_PER_FLOOR : 1;
       const room = dungeonSystem.createRoomSpec(this.floor, roomNumber, isBoss, randomFn);
       return {
         outcome: isBoss ? 'boss' : 'encounter',
@@ -350,7 +501,18 @@ export class DungeonMapSystem {
       };
     }
 
-    if (cell === 'shrine') {
+    if (targetCell === 'key') {
+      this.hasFloorKey = true;
+      this.cells[ny][nx] = 'floor';
+      return {
+        outcome: 'key_collected',
+        x: this.playerX,
+        y: this.playerY,
+        direction: this.direction,
+      };
+    }
+
+    if (targetCell === 'shrine') {
       this.cells[ny][nx] = 'floor';
       return {
         outcome: 'shrine',
@@ -360,10 +522,29 @@ export class DungeonMapSystem {
       };
     }
 
-    if (cell === 'chest') {
+    if (targetCell === 'chest') {
       this.cells[ny][nx] = 'floor';
       return {
         outcome: 'chest',
+        x: this.playerX,
+        y: this.playerY,
+        direction: this.direction,
+      };
+    }
+
+    if (targetCell === 'secret_cache') {
+      this.cells[ny][nx] = 'floor';
+      return {
+        outcome: 'secret_cache',
+        x: this.playerX,
+        y: this.playerY,
+        direction: this.direction,
+      };
+    }
+
+    if (targetCell === 'exit') {
+      return {
+        outcome: 'floor_exit',
         x: this.playerX,
         y: this.playerY,
         direction: this.direction,
@@ -381,13 +562,18 @@ export class DungeonMapSystem {
   public markCurrentCellCleared(): void {
     const current = this.cells[this.playerY]?.[this.playerX];
     if (current === 'encounter' || current === 'boss') {
+      if (current === 'boss') {
+        this.bossDefeated = true;
+      }
       this.cells[this.playerY][this.playerX] = 'floor';
       this.roomsClearedInFloor += 1;
+      this.revealAroundPlayer();
     }
   }
 
   /**
    * Retorna fatias visuais à frente do jogador com as faces exatas pré-geradas no mundo.
+   * Portões trancados e paredes secretas se comportam como superfícies opacas até serem abertos.
    */
   public getVisibleSlice(maxDepth = 3): VisibleSlice[] {
     const forwardDir = this.direction;
@@ -407,22 +593,22 @@ export class DungeonMapSystem {
       const cy = this.playerY + forward.dy * depth;
       const inBounds = this.inBounds(cx, cy);
       const cellType: DungeonCellType = inBounds ? this.cells[cy][cx] : 'wall';
-      const isWall = !inBounds || cellType === 'wall';
+      const isWall = !inBounds || isOpaqueCell(cellType);
 
       const lx = cx + leftDir.dx;
       const ly = cy + leftDir.dy;
       const rx = cx + rightDir.dx;
       const ry = cy + rightDir.dy;
 
-      const leftWall = !this.inBounds(lx, ly) || this.cells[ly][lx] === 'wall';
-      const rightWall = !this.inBounds(rx, ry) || this.cells[ry][rx] === 'wall';
+      const leftWall = !this.inBounds(lx, ly) || isOpaqueCell(this.cells[ly][lx]);
+      const rightWall = !this.inBounds(rx, ry) || isOpaqueCell(this.cells[ry][rx]);
 
       const lax = lx + forward.dx;
       const lay = ly + forward.dy;
       const rax = rx + forward.dx;
       const ray = ry + forward.dy;
-      const leftAheadWall = !this.inBounds(lax, lay) || this.cells[lay][lax] === 'wall';
-      const rightAheadWall = !this.inBounds(rax, ray) || this.cells[ray][rax] === 'wall';
+      const leftAheadWall = !this.inBounds(lax, lay) || isOpaqueCell(this.cells[lay][lax]);
+      const rightAheadWall = !this.inBounds(rax, ray) || isOpaqueCell(this.cells[ray][rax]);
 
       const frontFace = isWall ? this.getWallFace(cx, cy, backDir) : null;
       const leftFace = !isWall && leftWall ? this.getWallFace(lx, ly, rightCardinal) : null;
@@ -464,6 +650,8 @@ export class DungeonMapSystem {
       direction: this.direction,
       cells: this.cells.map((row) => [...row]),
       explored: this.explored.map((row) => [...row]),
+      hasFloorKey: this.hasFloorKey,
+      bossDefeated: this.bossDefeated,
     };
   }
 
@@ -471,24 +659,54 @@ export class DungeonMapSystem {
     return this.cells.map((row) => [...row]);
   }
 
+  /**
+   * Atualiza o Fog of War respeitando oclusão por paredes, Portão Rúnico e paredes secretas:
+   * - Revela a posição atual e os 4 vizinhos ortogonais imediatos.
+   * - Revela diagonais apenas quando há linha de visão livre por um dos ortogonais.
+   * - Projeta linha de visão frontal até 3 tiles com paredes laterais, parando em células opacas.
+   */
   private revealAroundPlayer(): void {
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const rx = this.playerX + dx;
-        const ry = this.playerY + dy;
-        if (this.inBounds(rx, ry)) {
-          this.explored[ry][rx] = true;
+    this.markExplored(this.playerX, this.playerY);
+
+    for (const dir of DIRECTION_ORDER) {
+      const d = DIRECTION_DELTA[dir];
+      this.markExplored(this.playerX + d.dx, this.playerY + d.dy);
+    }
+
+    for (const dy of [-1, 1] as const) {
+      for (const dx of [-1, 1] as const) {
+        const horizOpen =
+          this.inBounds(this.playerX + dx, this.playerY) &&
+          !isOpaqueCell(this.cells[this.playerY][this.playerX + dx]);
+        const vertOpen =
+          this.inBounds(this.playerX, this.playerY + dy) &&
+          !isOpaqueCell(this.cells[this.playerY + dy][this.playerX]);
+        if (horizOpen || vertOpen) {
+          this.markExplored(this.playerX + dx, this.playerY + dy);
         }
       }
     }
 
+    const dirIdx = DIRECTION_ORDER.indexOf(this.direction);
     const forward = DIRECTION_DELTA[this.direction];
-    for (let step = 1; step <= 2; step++) {
+    const left = DIRECTION_DELTA[DIRECTION_ORDER[(dirIdx + 3) % 4]];
+    const right = DIRECTION_DELTA[DIRECTION_ORDER[(dirIdx + 1) % 4]];
+
+    for (let step = 1; step <= 3; step++) {
       const fx = this.playerX + forward.dx * step;
       const fy = this.playerY + forward.dy * step;
       if (!this.inBounds(fx, fy)) break;
-      this.explored[fy][fx] = true;
-      if (this.cells[fy][fx] === 'wall') break;
+      this.markExplored(fx, fy);
+      if (isOpaqueCell(this.cells[fy][fx])) break;
+
+      this.markExplored(fx + left.dx, fy + left.dy);
+      this.markExplored(fx + right.dx, fy + right.dy);
+    }
+  }
+
+  private markExplored(x: number, y: number): void {
+    if (this.inBounds(x, y)) {
+      this.explored[y][x] = true;
     }
   }
 

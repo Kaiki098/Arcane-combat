@@ -1,17 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { DUNGEON_CONFIG, DungeonSystem } from '../../src/systems/DungeonSystem';
+import { DUNGEON_CONFIG, DungeonSystem, isFinalFloor } from '../../src/systems/DungeonSystem';
 
 describe('DungeonSystem', () => {
-  it('avança pelas salas do andar e gera um Guardião na sala final do andar', () => {
+  it('avança pelas 2 salas do andar (1 comum + 1 Guardião) e reconhece o andar final', () => {
     const dungeon = new DungeonSystem();
 
-    for (let i = 1; i < DUNGEON_CONFIG.ROOMS_PER_FLOOR; i++) {
-      const room = dungeon.advanceRoom(() => 0.1);
-      expect(room.floor).toBe(1);
-      expect(room.roomNumber).toBe(i);
-      expect(room.isBossRoom).toBe(false);
-      expect(room.enemies.length).toBeGreaterThanOrEqual(2);
-    }
+    expect(DUNGEON_CONFIG.ROOMS_PER_FLOOR).toBe(2);
+    expect(DUNGEON_CONFIG.TOTAL_FLOORS).toBe(3);
+    expect(isFinalFloor(1)).toBe(false);
+    expect(isFinalFloor(2)).toBe(false);
+    expect(isFinalFloor(3)).toBe(true);
+
+    const commonRoom = dungeon.advanceRoom(() => 0.1);
+    expect(commonRoom.floor).toBe(1);
+    expect(commonRoom.roomNumber).toBe(1);
+    expect(commonRoom.totalRoomsInFloor).toBe(2);
+    expect(commonRoom.isBossRoom).toBe(false);
+    expect(commonRoom.enemies.length).toBeGreaterThanOrEqual(2);
 
     const bossRoom = dungeon.advanceRoom(() => 0.1);
     expect(bossRoom.floor).toBe(1);
@@ -28,15 +33,15 @@ describe('DungeonSystem', () => {
   it('gera criaturas e bosses temáticos correspondentes a cada bioma', () => {
     const dungeon = new DungeonSystem();
 
-    const floor1Boss = dungeon.createRoomSpec(1, 4, true, () => 0.1);
+    const floor1Boss = dungeon.createRoomSpec(1, 2, true, () => 0.1);
     expect(floor1Boss.enemies[0].archetype.name).toBe('Dona Mandrágora');
     expect(floor1Boss.enemies[0].archetype.spriteKey).toBe('creature-dona-mandragora');
 
-    const floor2Boss = dungeon.createRoomSpec(2, 4, true, () => 0.1);
+    const floor2Boss = dungeon.createRoomSpec(2, 2, true, () => 0.1);
     expect(floor2Boss.enemies[0].archetype.name).toBe('Chef Borbulhão');
     expect(floor2Boss.enemies[0].archetype.spriteKey).toBe('creature-chef-borbulhao');
 
-    const floor3Boss = dungeon.createRoomSpec(3, 4, true, () => 0.1);
+    const floor3Boss = dungeon.createRoomSpec(3, 2, true, () => 0.1);
     expect(floor3Boss.enemies[0].archetype.name).toBe('Arquivista Trovejante');
     expect(floor3Boss.enemies[0].archetype.spriteKey).toBe('creature-arquivista-trovejante');
 

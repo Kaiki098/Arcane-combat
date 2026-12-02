@@ -23,28 +23,75 @@ describe('ProfileStore', () => {
 
     expect(snap.runs).toBe(0);
     expect(snap.bestRoom).toBe(0);
+    expect(snap.bestFloor).toBe(0);
+    expect(snap.victories).toBe(0);
     expect(snap.unlockedElements).toEqual(['fire']);
     expect(snap.levelInfo.level).toBe(1);
     expect(snap.levelInfo.xpInLevel).toBe(0);
+    expect(snap.challenges.towerVictory.completed).toBe(false);
   });
 
-  it('persiste incursões, melhor andar, elementos e XP entre instâncias', () => {
+  it('persiste incursões, melhor andar, vitórias, elementos e XP entre instâncias', () => {
     const storage = createStorage();
     const store = new ProfileStore(storage);
 
     store.recordRunStart();
-    store.recordRoomCleared(1);
+    store.recordFloorReached(2);
+    store.recordRoomCleared(1, 2);
     store.recordElementUnlocked('ice');
-    store.recordRoomCleared(3);
-    store.recordRoomCleared(2); // não deve sobrescrever o melhor andar (3)
+    store.recordRoomCleared(2, 2);
+    store.recordFloorReached(1); // não deve sobrescrever o melhor andar (2)
 
     const reloaded = new ProfileStore(storage);
     const snap = reloaded.getSnapshot();
 
     expect(snap.runs).toBe(1);
-    expect(snap.bestRoom).toBe(3);
+    expect(snap.bestRoom).toBe(2);
+    expect(snap.bestFloor).toBe(2);
+    expect(snap.victories).toBe(0);
     expect(snap.unlockedElements).toEqual(['fire', 'ice']);
-    expect(snap.levelInfo.totalXp).toBe(PROFILE_CONFIG.XP_PER_ROOM * 3);
+    expect(snap.levelInfo.totalXp).toBe(PROFILE_CONFIG.XP_PER_ROOM * 2);
+  });
+
+  it('registra vitória na Torre, concede XP e completa desafio Conquistador da Torre uma única vez', () => {
+    const storage = createStorage();
+    const store = new ProfileStore(storage);
+
+    store.recordVictory(3);
+    expect(store.getSnapshot().victories).toBe(1);
+    expect(store.getSnapshot().bestFloor).toBe(3);
+    expect(store.getSnapshot().challenges.towerVictory.completed).toBe(true);
+    expect(store.getLevelInfo().totalXp).toBe(
+      PROFILE_CONFIG.XP_PER_VICTORY + PROFILE_CONFIG.CHALLENGE_TOWER_VICTORY_XP,
+    );
+
+    // Segunda vitória dá XP de vitória novamente, mas não repete o bônus do desafio
+    store.recordVictory(3);
+    const reloaded = new ProfileStore(storage);
+    expect(reloaded.getSnapshot().victories).toBe(2);
+    expect(reloaded.getLevelInfo().totalXp).toBe(
+      PROFILE_CONFIG.XP_PER_VICTORY * 2 + PROFILE_CONFIG.CHALLENGE_TOWER_VICTORY_XP,
+    );
+  });
+
+  it('carrega perfis v1 legados sem bestFloor ou victories mantendo retrocompatibilidade', () => {
+    const legacy = JSON.stringify({
+      version: 1,
+      runs: 4,
+      bestRoom: 3,
+      xp: 450,
+      fastCasts: 5,
+      unlockedElements: ['fire', 'ice'],
+      claimedChallenges: [],
+    });
+    const store = new ProfileStore(createStorage({ [PROFILE_STORAGE_KEY]: legacy }));
+    const snap = store.getSnapshot();
+
+    expect(snap.runs).toBe(4);
+    expect(snap.bestRoom).toBe(3);
+    expect(snap.bestFloor).toBe(0);
+    expect(snap.victories).toBe(0);
+    expect(snap.levelInfo.totalXp).toBe(450);
   });
 
   it('concede XP bônus uma única vez ao concluir desafios de maestria', () => {
@@ -91,7 +138,8 @@ describe('ProfileStore', () => {
     const storage = createStorage();
     const store = new ProfileStore(storage);
     store.recordRunStart();
-    store.recordRoomCleared(4);
+    store.recordRoomCleared(2, 3);
+    store.recordVictory(3);
     store.recordElementUnlocked('lightning');
 
     store.reset();
@@ -99,6 +147,8 @@ describe('ProfileStore', () => {
     const reloaded = new ProfileStore(storage);
     expect(reloaded.getSnapshot().runs).toBe(0);
     expect(reloaded.getSnapshot().bestRoom).toBe(0);
+    expect(reloaded.getSnapshot().bestFloor).toBe(0);
+    expect(reloaded.getSnapshot().victories).toBe(0);
     expect(reloaded.getSnapshot().unlockedElements).toEqual(['fire']);
   });
 });

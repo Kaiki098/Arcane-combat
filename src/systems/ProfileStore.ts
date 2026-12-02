@@ -7,10 +7,13 @@ export const PROFILE_CONFIG = {
   XP_PER_LEVEL: 1000,
   XP_PER_ROOM: 90,
   XP_PER_DISCOVERY: 60,
+  XP_PER_VICTORY: 250,
   CHALLENGE_FAST_CAST_TARGET: 10,
   CHALLENGE_FAST_CAST_XP: 80,
   CHALLENGE_RECIPES_TARGET: 8,
   CHALLENGE_RECIPES_XP: 120,
+  CHALLENGE_TOWER_VICTORY_TARGET: 1,
+  CHALLENGE_TOWER_VICTORY_XP: 200,
 } as const;
 
 const LEVEL_TITLES = [
@@ -25,6 +28,8 @@ interface ProfileData {
   version: 1;
   runs: number;
   bestRoom: number;
+  bestFloor?: number;
+  victories?: number;
   xp: number;
   fastCasts: number;
   unlockedElements: SpellElement[];
@@ -45,22 +50,27 @@ export interface ProfileLevelInfo {
 export interface ProfileSnapshot {
   runs: number;
   bestRoom: number;
+  bestFloor: number;
+  victories: number;
   fastCasts: number;
   unlockedElements: readonly SpellElement[];
   levelInfo: ProfileLevelInfo;
   challenges: {
     fastCasts: { current: number; target: number; rewardXp: number; completed: boolean };
     recipes: { target: number; rewardXp: number; completed: boolean };
+    towerVictory: { current: number; target: number; rewardXp: number; completed: boolean };
   };
 }
 
 /**
- * Perfil persistente do conjurador (incursões, melhor andar, XP/nível, desafios).
+ * Perfil persistente do conjurador (incursões, melhor andar, vitórias, XP/nível, desafios).
  * Usa porta IKeyValueStorage para manter a lógica pura e testável sem DOM.
  */
 export class ProfileStore {
   private runs = 0;
   private bestRoom = 0;
+  private bestFloor = 0;
+  private victories = 0;
   private xp = 0;
   private fastCasts = 0;
   private unlockedElements = new Set<SpellElement>(['fire']);
@@ -72,14 +82,49 @@ export class ProfileStore {
 
   public recordRunStart(): void {
     this.runs += 1;
+    if (this.bestFloor < 1) {
+      this.bestFloor = 1;
+    }
     this.save();
   }
 
-  public recordRoomCleared(roomNumber: number): void {
+  public recordFloorReached(floor: number): void {
+    const safeFloor = Math.max(1, Math.floor(floor));
+    if (safeFloor > this.bestFloor) {
+      this.bestFloor = safeFloor;
+      this.save();
+    }
+  }
+
+  public recordRoomCleared(roomNumber: number, floor?: number): void {
     if (roomNumber > this.bestRoom) {
       this.bestRoom = roomNumber;
     }
+    if (typeof floor === 'number') {
+      const safeFloor = Math.max(1, Math.floor(floor));
+      if (safeFloor > this.bestFloor) {
+        this.bestFloor = safeFloor;
+      }
+    }
     this.xp += PROFILE_CONFIG.XP_PER_ROOM;
+    this.save();
+  }
+
+  public recordVictory(totalFloors: number): void {
+    const safeFloor = Math.max(1, Math.floor(totalFloors));
+    this.victories += 1;
+    if (safeFloor > this.bestFloor) {
+      this.bestFloor = safeFloor;
+    }
+    this.xp += PROFILE_CONFIG.XP_PER_VICTORY;
+
+    if (
+      this.victories >= PROFILE_CONFIG.CHALLENGE_TOWER_VICTORY_TARGET &&
+      !this.claimedChallenges.has('tower_victory')
+    ) {
+      this.claimedChallenges.add('tower_victory');
+      this.xp += PROFILE_CONFIG.CHALLENGE_TOWER_VICTORY_XP;
+    }
     this.save();
   }
 
@@ -138,6 +183,8 @@ export class ProfileStore {
     return {
       runs: this.runs,
       bestRoom: this.bestRoom,
+      bestFloor: this.bestFloor,
+      victories: this.victories,
       fastCasts: this.fastCasts,
       unlockedElements: Array.from(this.unlockedElements),
       levelInfo: this.getLevelInfo(),
@@ -153,6 +200,12 @@ export class ProfileStore {
           rewardXp: PROFILE_CONFIG.CHALLENGE_RECIPES_XP,
           completed: this.claimedChallenges.has('recipes'),
         },
+        towerVictory: {
+          current: Math.min(this.victories, PROFILE_CONFIG.CHALLENGE_TOWER_VICTORY_TARGET),
+          target: PROFILE_CONFIG.CHALLENGE_TOWER_VICTORY_TARGET,
+          rewardXp: PROFILE_CONFIG.CHALLENGE_TOWER_VICTORY_XP,
+          completed: this.claimedChallenges.has('tower_victory'),
+        },
       },
     };
   }
@@ -160,6 +213,8 @@ export class ProfileStore {
   public reset(): void {
     this.runs = 0;
     this.bestRoom = 0;
+    this.bestFloor = 0;
+    this.victories = 0;
     this.xp = 0;
     this.fastCasts = 0;
     this.unlockedElements = new Set<SpellElement>(['fire']);
@@ -178,6 +233,12 @@ export class ProfileStore {
       if (typeof data.runs === 'number' && data.runs >= 0) this.runs = Math.floor(data.runs);
       if (typeof data.bestRoom === 'number' && data.bestRoom >= 0) {
         this.bestRoom = Math.floor(data.bestRoom);
+      }
+      if (typeof data.bestFloor === 'number' && data.bestFloor >= 0) {
+        this.bestFloor = Math.floor(data.bestFloor);
+      }
+      if (typeof data.victories === 'number' && data.victories >= 0) {
+        this.victories = Math.floor(data.victories);
       }
       if (typeof data.xp === 'number' && data.xp >= 0) this.xp = Math.floor(data.xp);
       if (typeof data.fastCasts === 'number' && data.fastCasts >= 0) {
@@ -198,6 +259,8 @@ export class ProfileStore {
     } catch {
       this.runs = 0;
       this.bestRoom = 0;
+      this.bestFloor = 0;
+      this.victories = 0;
       this.xp = 0;
       this.fastCasts = 0;
       this.unlockedElements = new Set<SpellElement>(['fire']);
@@ -210,6 +273,8 @@ export class ProfileStore {
       version: 1,
       runs: this.runs,
       bestRoom: this.bestRoom,
+      bestFloor: this.bestFloor,
+      victories: this.victories,
       xp: this.xp,
       fastCasts: this.fastCasts,
       unlockedElements: Array.from(this.unlockedElements),

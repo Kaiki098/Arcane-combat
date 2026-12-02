@@ -2091,8 +2091,8 @@ body.in-sanctuary .grimoire-toggle {
 
 .prog-stats-card {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
 }
 
 .prog-stat {
@@ -2200,7 +2200,7 @@ body.in-sanctuary .grimoire-toggle {
 
 .prog-challenges {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 16px;
 }
 
@@ -2540,6 +2540,38 @@ body.in-combat .hud-map-panel {
   box-shadow: 0 0 12px rgba(0, 0, 0, 0.65);
 }
 
+.floor-key-badge {
+  width: 100%;
+  padding: 5px 8px;
+  border: 1.5px solid rgba(201, 162, 75, 0.35);
+  background: rgba(16, 12, 28, 0.9);
+  font-family: 'Pixelify Sans', monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+
+.floor-key-badge.key-missing {
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+}
+
+.floor-key-badge.key-found {
+  border-color: #fde047;
+  background: rgba(113, 63, 18, 0.45);
+  color: #fef08a;
+  box-shadow: 0 0 10px rgba(253, 224, 71, 0.25);
+}
+
+.floor-key-badge.portal-open {
+  border-color: #68f2b8;
+  background: rgba(17, 62, 56, 0.55);
+  color: #a7f3d0;
+  box-shadow: 0 0 10px rgba(104, 242, 184, 0.28);
+}
+
 .map-legend {
   width: 100%;
   display: flex;
@@ -2574,9 +2606,19 @@ body.in-combat .hud-map-panel {
   border-radius: 50%;
 }
 
+.legend-dot.key {
+  background: #fde047;
+  clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+}
+
 .legend-dot.boss {
   background: #ef4444;
   border: 1.5px solid #ffd54f;
+}
+
+.legend-dot.portal {
+  background: #68f2b8;
+  border: 1.5px solid #fef08a;
 }
 
 .legend-dot.item {

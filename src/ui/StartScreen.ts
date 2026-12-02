@@ -22,6 +22,7 @@ export class StartScreen {
     this.enterBtn.addEventListener('click', this.handleEnter);
     this.unsubscribers.push(
       this.eventBus.on('grimoire:changed', () => this.updateDiscoveredCount()),
+      this.eventBus.on('game:exit', () => this.show()),
       this.eventBus.on('vision:status', (evt: CameraStatusEvent) => {
         if (evt.status === 'denied' || evt.status === 'error') {
           this.statusEl.textContent = evt.message ?? 'Erro ao inicializar a webcam.';

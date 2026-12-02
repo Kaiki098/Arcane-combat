@@ -16,12 +16,33 @@ describe('GameState', () => {
     expect(state.applyPlayerDamage(80)).toBe(true);
     expect(state.getSnapshot().hp).toBe(0);
     expect(state.getSnapshot().isGameOver).toBe(true);
+    expect(state.getSnapshot().runOutcome).toBe('defeat');
 
     // Após Game Over, não acumula pontos nem cura
     state.addScore(500, 1);
     state.heal(50);
     expect(state.getSnapshot().score).toBe(120);
     expect(state.getSnapshot().hp).toBe(0);
+  });
+
+  it('registra vitória definitiva com markVictory() e congela pontuação e dano', () => {
+    const state = new GameState();
+    state.setLocation(3, 2);
+    state.addScore(800, 6);
+
+    expect(state.getSnapshot().runOutcome).toBe('ongoing');
+    expect(state.getSnapshot().totalFloors).toBe(3);
+
+    state.markVictory();
+    const snap = state.getSnapshot();
+    expect(snap.isGameOver).toBe(true);
+    expect(snap.runOutcome).toBe('victory');
+
+    // Após vitória, ignora dano e pontuação extras
+    state.applyPlayerDamage(50);
+    state.addScore(200, 1);
+    expect(state.getSnapshot().hp).toBe(PLAYER_CONFIG.MAX_HP);
+    expect(state.getSnapshot().score).toBe(800);
   });
 
   it('cura respeita a vida máxima e a vida máxima pode aumentar', () => {
@@ -78,7 +99,7 @@ describe('GameState', () => {
 
     state.setActiveGesture('three_fingers');
     state.setTurnPhase('reward');
-    state.setLocation(2, 3);
+    state.setLocation(2, 2);
     state.setUnlockedSeals(new Set(['fire', 'ice']));
     state.setSealState(sequence, {
       elapsedMs: 700,
@@ -95,7 +116,7 @@ describe('GameState', () => {
     expect(snap.activeGesture).toBe('three_fingers');
     expect(snap.turnPhase).toBe('reward');
     expect(snap.floor).toBe(2);
-    expect(snap.roomNumber).toBe(3);
+    expect(snap.roomNumber).toBe(2);
     expect(snap.unlockedSeals).toEqual(['fire', 'ice']);
     expect(snap.sealSequence).toEqual(['fire', 'ice']);
     expect(snap.tempo).toMatchObject({ tierId: 'blitz', multiplier: 2 });
@@ -111,6 +132,7 @@ describe('GameState', () => {
     state.setLocation(3, 2);
     state.setUnlockedSeals(['fire', 'ice', 'lightning']);
     state.setTurnPhase('enemy_turn');
+    state.markVictory();
 
     state.reset();
     const snap = state.getSnapshot();
@@ -119,11 +141,13 @@ describe('GameState', () => {
     expect(snap.score).toBe(0);
     expect(snap.enemiesDefeated).toBe(0);
     expect(snap.floor).toBe(1);
+    expect(snap.totalFloors).toBe(3);
     expect(snap.roomNumber).toBe(1);
     expect(snap.maxCharges).toBe(TURN_CONFIG.BASE_CHARGES);
     expect(snap.chargesRemaining).toBe(TURN_CONFIG.BASE_CHARGES);
     expect(snap.unlockedSeals).toEqual(['fire']);
     expect(snap.turnPhase).toBe('exploring');
     expect(snap.isGameOver).toBe(false);
+    expect(snap.runOutcome).toBe('ongoing');
   });
 });

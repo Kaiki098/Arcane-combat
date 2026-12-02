@@ -25,6 +25,7 @@ export class HudManager {
   private lastCastEl!: HTMLDivElement;
   private handAlertEl!: HTMLDivElement;
   private minimapCanvasEl!: HTMLCanvasElement;
+  private floorKeyEl!: HTMLDivElement;
   private exploreControlsEl!: HTMLDivElement;
   private readonly sealSlots = new Map<SpellElement, HTMLDivElement>();
 
@@ -77,11 +78,14 @@ export class HudManager {
 
       <aside class="hud-card hud-map-panel" aria-label="Mapa da masmorra">
         <div class="hud-title">Mapa do Andar</div>
-        <canvas id="hud-minimap" class="hud-minimap" width="144" height="144" title="Mapa do andar"></canvas>
+        <canvas id="hud-minimap" class="hud-minimap" width="154" height="154" title="Mapa do andar"></canvas>
+        <div id="hud-floor-key" class="floor-key-badge key-missing">Chave Arcana: Pendente</div>
         <div class="map-legend">
           <div class="map-legend-item"><span class="legend-dot player"></span><span>Você</span></div>
           <div class="map-legend-item"><span class="legend-dot monster"></span><span>Monstros</span></div>
+          <div class="map-legend-item"><span class="legend-dot key"></span><span>Chave / Portão</span></div>
           <div class="map-legend-item"><span class="legend-dot boss"></span><span>Guardião</span></div>
+          <div class="map-legend-item"><span class="legend-dot portal"></span><span>Portal</span></div>
           <div class="map-legend-item"><span class="legend-dot item"></span><span>Itens / Altar</span></div>
         </div>
       </aside>
@@ -129,6 +133,7 @@ export class HudManager {
     this.lastCastEl = this.root.querySelector('#hud-last-cast') as HTMLDivElement;
     this.handAlertEl = this.root.querySelector('#hud-hand-alert') as HTMLDivElement;
     this.minimapCanvasEl = this.root.querySelector('#hud-minimap') as HTMLCanvasElement;
+    this.floorKeyEl = this.root.querySelector('#hud-floor-key') as HTMLDivElement;
     this.exploreControlsEl = this.root.querySelector('#hud-explore-controls') as HTMLDivElement;
 
     this.exploreControlsEl.querySelectorAll<HTMLButtonElement>('[data-explore]').forEach((btn) => {
@@ -180,8 +185,8 @@ export class HudManager {
     this.exploreControlsEl.classList.toggle('hidden', state.turnPhase !== 'exploring');
     this.locationEl.textContent =
       state.turnPhase === 'exploring'
-        ? `ANDAR ${state.floor} · ${biomeShort}`
-        : `ANDAR ${state.floor} · ${biomeShort} (${state.roomNumber}/${state.totalRoomsInFloor})`;
+        ? `ANDAR ${state.floor}/${state.totalFloors} · ${biomeShort}`
+        : `ANDAR ${state.floor}/${state.totalFloors} · ${biomeShort} (${state.roomNumber}/${state.totalRoomsInFloor})`;
 
     this.chargesEl.textContent = Array.from({ length: state.maxCharges }, (_, i) =>
       i < state.chargesRemaining ? '■' : '□',
@@ -190,6 +195,7 @@ export class HudManager {
     this.renderSequence(state);
     this.renderTempo(state);
     this.renderLastCast(state);
+    this.renderFloorKeyStatus(state.minimap, state.floor, state.totalFloors);
     this.renderMinimap(state.minimap);
 
     const unlocked = new Set(state.unlockedSeals);
@@ -257,6 +263,30 @@ export class HudManager {
     this.lastCastEl.className = cast.discovered ? 'last-cast discovered' : 'last-cast';
   }
 
+  private renderFloorKeyStatus(
+    minimap: DungeonMinimapSnapshot | null,
+    floor = 1,
+    totalFloors = 3,
+  ): void {
+    if (!minimap) {
+      this.floorKeyEl.textContent = 'Chave Arcana: Pendente';
+      this.floorKeyEl.className = 'floor-key-badge key-missing';
+      return;
+    }
+
+    if (minimap.bossDefeated) {
+      this.floorKeyEl.textContent =
+        floor >= totalFloors ? 'Portal da Vitória aberto' : 'Portal de Ascensão aberto';
+      this.floorKeyEl.className = 'floor-key-badge portal-open';
+    } else if (minimap.hasFloorKey) {
+      this.floorKeyEl.textContent = 'Chave Arcana: Obtida';
+      this.floorKeyEl.className = 'floor-key-badge key-found';
+    } else {
+      this.floorKeyEl.textContent = 'Chave Arcana: Pendente';
+      this.floorKeyEl.className = 'floor-key-badge key-missing';
+    }
+  }
+
   private renderMinimap(minimap: DungeonMinimapSnapshot | null): void {
     const ctx = this.minimapCanvasEl.getContext('2d');
     if (!ctx) return;
@@ -274,30 +304,57 @@ export class HudManager {
 
     for (let y = 0; y < minimap.height; y++) {
       for (let x = 0; x < minimap.width; x++) {
-        const cell = minimap.cells[y][x];
         const isExplored = minimap.explored[y][x];
+        // Fog of War real: células ainda não vistas permanecem ocultas na escuridão
+        if (!isExplored) continue;
+
+        const cell = minimap.cells[y][x];
         const cx = offsetX + x * cellSize;
         const cy = offsetY + y * cellSize;
 
-        if (cell === 'wall') {
-          ctx.fillStyle = isExplored ? '#181228' : '#0e0a18';
+        // Paredes secretas não abertas aparecem exatamente como parede comum no minimapa
+        if (cell === 'wall' || cell === 'secret_wall') {
+          ctx.fillStyle = '#1d1530';
           ctx.fillRect(cx + 1, cy + 1, cellSize - 2, cellSize - 2);
           continue;
         }
 
-        // Piso caminhável (mais claro se já explorado, mais discreto se ainda não visitado)
-        ctx.fillStyle = isExplored ? '#523d7a' : '#2a2042';
+        // Piso caminhável explorado
+        ctx.fillStyle = cell === 'start' ? '#463770' : '#564180';
         ctx.fillRect(cx + 1, cy + 1, cellSize - 2, cellSize - 2);
 
         const midX = cx + cellSize / 2;
         const midY = cy + cellSize / 2;
 
-        if (cell === 'boss') {
-          ctx.fillStyle = '#ef4444';
-          ctx.fillRect(cx + 3, cy + 3, cellSize - 6, cellSize - 6);
+        if (cell === 'boss_door') {
+          ctx.fillStyle = '#7e22ce';
+          ctx.fillRect(cx + 2, cy + 3, cellSize - 4, cellSize - 6);
           ctx.strokeStyle = '#ffd54f';
           ctx.lineWidth = 1.5;
-          ctx.strokeRect(cx + 3, cy + 3, cellSize - 6, cellSize - 6);
+          ctx.strokeRect(cx + 2, cy + 3, cellSize - 4, cellSize - 6);
+        } else if (cell === 'key') {
+          const r = Math.max(3, cellSize * 0.34);
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath();
+          ctx.moveTo(midX, midY - r);
+          ctx.lineTo(midX + r, midY);
+          ctx.lineTo(midX, midY + r);
+          ctx.lineTo(midX - r, midY);
+          ctx.closePath();
+          ctx.fill();
+        } else if (cell === 'boss') {
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(cx + 2, cy + 2, cellSize - 4, cellSize - 4);
+          ctx.strokeStyle = '#ffd54f';
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(cx + 2, cy + 2, cellSize - 4, cellSize - 4);
+        } else if (cell === 'exit') {
+          ctx.fillStyle = '#68f2b8';
+          ctx.fillRect(cx + 2, cy + 2, cellSize - 4, cellSize - 4);
+          ctx.fillStyle = '#162847';
+          ctx.fillRect(cx + 4, cy + 4, cellSize - 8, cellSize - 8);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(midX - 1.5, midY - 1.5, 3, 3);
         } else if (cell === 'encounter') {
           ctx.fillStyle = '#f97316';
           ctx.beginPath();
@@ -305,11 +362,16 @@ export class HudManager {
           ctx.fill();
         } else if (cell === 'shrine') {
           ctx.fillStyle = '#4ade80';
-          ctx.fillRect(midX - 2, cy + 3, 4, cellSize - 6);
-          ctx.fillRect(cx + 3, midY - 2, cellSize - 6, 4);
+          ctx.fillRect(midX - 1.5, cy + 3, 3, cellSize - 6);
+          ctx.fillRect(cx + 3, midY - 1.5, cellSize - 6, 3);
         } else if (cell === 'chest') {
           ctx.fillStyle = '#facc15';
-          ctx.fillRect(cx + 4, cy + 4, cellSize - 8, cellSize - 8);
+          ctx.fillRect(cx + 3, cy + 3, cellSize - 6, cellSize - 6);
+        } else if (cell === 'secret_cache') {
+          ctx.fillStyle = '#68f2b8';
+          ctx.fillRect(cx + 3, cy + 3, cellSize - 6, cellSize - 6);
+          ctx.fillStyle = '#fde047';
+          ctx.fillRect(midX - 1.5, midY - 1.5, 3, 3);
         }
       }
     }

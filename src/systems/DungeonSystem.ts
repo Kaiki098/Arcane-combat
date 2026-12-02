@@ -18,8 +18,13 @@ export interface DungeonRoom {
 }
 
 export const DUNGEON_CONFIG = {
-  ROOMS_PER_FLOOR: 4,
+  ROOMS_PER_FLOOR: 2,
+  TOTAL_FLOORS: 3,
 } as const;
+
+export function isFinalFloor(floor: number): boolean {
+  return floor >= DUNGEON_CONFIG.TOTAL_FLOORS;
+}
 
 export class DungeonSystem {
   private floor = 1;

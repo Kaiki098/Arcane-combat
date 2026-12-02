@@ -140,19 +140,24 @@ export class EvolutionOverlay {
   private render(): void {
     if (!this.activeOffer) return;
 
-    const { mode, cards, roomNumber } = this.activeOffer;
-    const paddedCur = String(roomNumber).padStart(2, '0');
-    const paddedNext = String(roomNumber + 1).padStart(2, '0');
+    const { mode, cards, floor, roomNumber, totalRoomsInFloor, isBossRoom } = this.activeOffer;
+    const paddedFloor = String(floor).padStart(2, '0');
 
     this.eyebrowEl.textContent =
-      mode === 'forced' ? 'NOVO SELO DESPERTADO' : `SALA ${paddedCur} CONCLUÍDA`;
+      mode === 'forced'
+        ? 'NOVO SELO DESPERTADO'
+        : isBossRoom
+          ? `ANDAR ${paddedFloor} · GUARDIÃO DERROTADO`
+          : `ANDAR ${paddedFloor} · ENCONTRO ${roomNumber}/${totalRoomsInFloor} CONCLUÍDO`;
     this.titleEl.textContent =
       mode === 'forced' ? 'Novo conhecimento arcano' : 'Escolha sua evolução';
     this.subtitleEl.textContent =
       mode === 'forced'
         ? 'Um novo selo elemental foi despertado. Confirme para continuar sua expedição.'
         : 'Três caminhos. Escolha apenas uma melhoria para fortalecer sua magia.';
-    this.badgeStepEl.textContent = `SALA ${paddedCur}  >>  SALA ${paddedNext}`;
+    this.badgeStepEl.textContent = isBossRoom
+      ? `ANDAR ${paddedFloor}  >>  PORTAL DE ASCENSÃO`
+      : `ANDAR ${paddedFloor}  >>  PORTÃO DO GUARDIÃO`;
 
     this.cardsGridEl.classList.toggle('single-card', cards.length === 1);
     this.cardsGridEl.innerHTML = cards

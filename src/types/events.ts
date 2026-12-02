@@ -5,7 +5,10 @@ import type { CameraStatusEvent, RecognizedGesture, VisionSnapshot } from './vis
 export interface RewardOfferEvent {
   mode: 'forced' | 'draft';
   cards: RewardCard[];
+  floor: number;
   roomNumber: number;
+  totalRoomsInFloor: number;
+  isBossRoom: boolean;
   initialGesture: RecognizedGesture;
 }
 
