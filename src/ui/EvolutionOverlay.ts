@@ -16,6 +16,8 @@ function renderCardEmblem(card: RewardCard): string {
   switch (card.kind) {
     case 'hint_scroll':
       return renderKnowledgeBadge(84);
+    case 'arcane_gift':
+      return card.recipeId ? renderKnowledgeBadge(84) : renderProtectionBadge(84);
     case 'vitality':
     case 'recovery':
     case 'arcane_barrier':
@@ -143,23 +145,41 @@ export class EvolutionOverlay {
     const { mode, cards, floor, roomNumber, totalRoomsInFloor, isBossRoom } = this.activeOffer;
     const paddedFloor = String(floor).padStart(2, '0');
 
-    this.eyebrowEl.textContent =
-      mode === 'forced'
-        ? 'NOVO SELO DESPERTADO'
-        : isBossRoom
-          ? `ANDAR ${paddedFloor} · GUARDIÃO DERROTADO`
-          : `ANDAR ${paddedFloor} · ENCONTRO ${roomNumber}/${totalRoomsInFloor} CONCLUÍDO`;
-    this.titleEl.textContent =
-      mode === 'forced' ? 'Novo conhecimento arcano' : 'Escolha sua evolução';
-    this.subtitleEl.textContent =
-      mode === 'forced'
-        ? 'Um novo selo elemental foi despertado. Confirme para continuar sua expedição.'
-        : 'Três caminhos. Escolha apenas uma melhoria para fortalecer sua magia.';
-    this.badgeStepEl.textContent = isBossRoom
-      ? `ANDAR ${paddedFloor}  >>  PORTAL DE ASCENSÃO`
-      : `ANDAR ${paddedFloor}  >>  PORTÃO DO GUARDIÃO`;
+    if (mode === 'shrine') {
+      this.eyebrowEl.textContent = `ANDAR ${paddedFloor} · ALTAR ARCANO`;
+      this.titleEl.textContent = 'Escolha sua oferenda';
+      this.subtitleEl.textContent =
+        'Restauração segura, pacto de poder ou sabedoria — o altar responde à sua escolha.';
+      this.badgeStepEl.textContent = 'ALTAR ARCANO  ·  RISCO × RECOMPENSA';
+      this.confirmBtn.textContent = 'Confirmar oferenda';
+    } else if (mode === 'secret_cache') {
+      this.eyebrowEl.textContent = `ANDAR ${paddedFloor} · CÂMARA SECRETA`;
+      this.titleEl.textContent = 'Relíquia oculta da Torre';
+      this.subtitleEl.textContent =
+        'Sua atenção revelou uma passagem secreta! Escolha uma relíquia sem penalidade.';
+      this.badgeStepEl.textContent = 'SEGREDO DO ANDAR  ·  +250 PTS';
+      this.confirmBtn.textContent = 'Coletar relíquia';
+    } else {
+      this.eyebrowEl.textContent =
+        mode === 'forced'
+          ? 'NOVO SELO DESPERTADO'
+          : isBossRoom
+            ? `ANDAR ${paddedFloor} · GUARDIÃO DERROTADO`
+            : `ANDAR ${paddedFloor} · ENCONTRO ${roomNumber}/${totalRoomsInFloor} CONCLUÍDO`;
+      this.titleEl.textContent =
+        mode === 'forced' ? 'Novo conhecimento arcano' : 'Escolha sua evolução';
+      this.subtitleEl.textContent =
+        mode === 'forced'
+          ? 'Um novo selo elemental foi despertado. Confirme para continuar sua expedição.'
+          : 'Três caminhos. Escolha apenas uma melhoria para fortalecer sua magia.';
+      this.badgeStepEl.textContent = isBossRoom
+        ? `ANDAR ${paddedFloor}  >>  PORTAL DE ASCENSÃO`
+        : `ANDAR ${paddedFloor}  >>  PORTÃO DO GUARDIÃO`;
+      this.confirmBtn.textContent = 'Confirmar evolução';
+    }
 
     this.cardsGridEl.classList.toggle('single-card', cards.length === 1);
+    this.cardsGridEl.classList.toggle('two-cards', cards.length === 2);
     this.cardsGridEl.innerHTML = cards
       .map((card, index) => {
         const selected = index === this.selectedIndex;

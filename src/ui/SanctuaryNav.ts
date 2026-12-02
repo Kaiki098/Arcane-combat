@@ -50,6 +50,11 @@ export class SanctuaryNav {
         this.activeTab = 'home';
         this.syncTabButtons();
       }),
+      this.eventBus.on('game:exit', () => {
+        this.activeTab = 'home';
+        this.syncTabButtons();
+        this.syncLevelBadges();
+      }),
     );
 
     this.syncLevelBadges();
@@ -107,7 +112,10 @@ export class SanctuaryNav {
   };
 
   private readonly handleHomeClick = (): void => {
-    if (document.body.classList.contains('in-combat')) {
+    if (
+      document.body.classList.contains('in-combat') ||
+      document.body.classList.contains('in-run-summary')
+    ) {
       this.callbacks.onCloseAllOverlays();
       return;
     }

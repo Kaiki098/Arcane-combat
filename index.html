@@ -62,7 +62,7 @@
               REINICIAR MASMORRA
             </button>
             <button id="btn-menu-exit" type="button" class="arcane-btn arcane-btn-danger">
-              SAIR PARA O SANTUÁRIO
+              ENCERRAR EXPEDIÇÃO
             </button>
           </div>
         </div>
@@ -557,6 +557,164 @@
           <span class="sanctuary-footer-mid">☝️ / 3 DEDOS / 🤙 + 🖐️ GESTOS · UMA EVOLUÇÃO POR SALA</span>
           <span><strong>ENTER</strong> Confirmar escolha</span>
         </footer>
+      </section>
+
+      <!-- Tela 5: Resultado da Expedição (Finalização da Masmorra — fiel ao Figma #17:2) -->
+      <section
+        id="run-summary-screen"
+        class="arcane-screen run-summary-screen outcome-victory hidden"
+        aria-label="Resultado da expedição"
+      >
+        <div class="rs-shell">
+          <header class="rs-header">
+            <div class="rs-brand">ARCANE COMBAT</div>
+            <div class="rs-header-mid">EXPEDIÇÃO ENCERRADA</div>
+            <div id="rs-status-badge" class="rs-status-badge rs-pixel-box">VITÓRIA</div>
+          </header>
+
+          <main class="rs-main">
+            <section class="rs-hero rs-pixel-box">
+              <div class="rs-hero-highlight" aria-hidden="true"></div>
+              <div class="rs-hero-copy">
+                <div id="rs-hero-eyebrow" class="rs-hero-eyebrow">VITÓRIA / TORRE DO DESATINO</div>
+                <h1 id="rs-hero-title" class="rs-hero-title">Masmorra concluída!</h1>
+                <p id="rs-hero-desc" class="rs-hero-desc">
+                  Os monstros precisam de uma pausa. Você merece comemorar!<br />
+                  Que tal mais uma incursão?
+                </p>
+                <div id="rs-hero-caption" class="rs-hero-caption">
+                  MAGIA BEM CONJURADA. AVENTURA BEM ENCERRADA.
+                </div>
+              </div>
+              <div id="rs-hero-visual" class="rs-hero-visual"></div>
+            </section>
+
+            <section class="rs-kpi-grid" aria-label="Indicadores principais">
+              <article class="rs-card rs-kpi-card rs-pixel-box">
+                <span class="rs-card-label">PONTUAÇÃO FINAL</span>
+                <strong id="rs-kpi-score" class="rs-kpi-value rs-val-gold">0</strong>
+              </article>
+
+              <article class="rs-card rs-kpi-card rs-pixel-box">
+                <span class="rs-card-label">TEMPO DE EXPEDIÇÃO</span>
+                <strong id="rs-kpi-duration" class="rs-kpi-value rs-val-parchment">00:00</strong>
+              </article>
+
+              <article class="rs-card rs-kpi-card rs-pixel-box">
+                <span class="rs-card-label">INIMIGOS DERROTADOS</span>
+                <strong id="rs-kpi-enemies" class="rs-kpi-value rs-val-coral">0</strong>
+              </article>
+
+              <article class="rs-card rs-kpi-card rs-pixel-box">
+                <span class="rs-card-label">MAGIAS LANÇADAS</span>
+                <strong id="rs-kpi-casts" class="rs-kpi-value rs-val-cyan">0</strong>
+              </article>
+            </section>
+
+            <section class="rs-kpi-grid" aria-label="Indicadores de combate">
+              <article class="rs-card rs-kpi-card rs-kpi-card-sub rs-pixel-box">
+                <span class="rs-card-label">DANO CAUSADO</span>
+                <strong id="rs-kpi-dmg-dealt" class="rs-kpi-value rs-val-gold">0</strong>
+                <span id="rs-kpi-dmg-avg" class="rs-kpi-sub">0 por magia (média)</span>
+              </article>
+
+              <article class="rs-card rs-kpi-card rs-kpi-card-sub rs-pixel-box">
+                <span class="rs-card-label">DANO RECEBIDO</span>
+                <strong id="rs-kpi-dmg-taken" class="rs-kpi-value rs-val-coral">0</strong>
+                <span class="rs-kpi-sub">Durante a expedição</span>
+              </article>
+
+              <article class="rs-card rs-kpi-card rs-kpi-card-sub rs-pixel-box">
+                <span class="rs-card-label">MAIOR GOLPE</span>
+                <strong id="rs-kpi-highest-hit" class="rs-kpi-value rs-val-cyan">0</strong>
+                <span class="rs-kpi-sub">Em um único ataque</span>
+              </article>
+
+              <article class="rs-card rs-kpi-card rs-kpi-card-sub rs-pixel-box">
+                <span class="rs-card-label">CONJURAÇÕES RÁPIDAS</span>
+                <strong id="rs-kpi-fast-rate" class="rs-kpi-value rs-val-mint">0%</strong>
+                <span id="rs-kpi-fast-count" class="rs-kpi-sub">0 de 0 lançamentos</span>
+              </article>
+            </section>
+
+            <section class="rs-split-grid" aria-label="Desempenho por magia">
+              <article class="rs-card rs-ranking-card rs-pixel-box">
+                <div class="rs-ranking-head">
+                  <h2 class="rs-section-title">Dano por magia</h2>
+                  <span id="rs-spell-count" class="rs-ranking-count">0 magias utilizadas</span>
+                </div>
+
+                <div class="rs-spell-table-head" aria-hidden="true">
+                  <span class="rs-col-spell">MAGIA</span>
+                  <span class="rs-col-num">LANÇAMENTOS</span>
+                  <span class="rs-col-num">DANO</span>
+                  <span class="rs-col-num">DO TOTAL</span>
+                </div>
+
+                <div id="rs-spell-list" class="rs-spell-list"></div>
+              </article>
+
+              <aside class="rs-card rs-featured-card rs-pixel-box">
+                <span class="rs-card-label rs-val-gold">MAGIA EM DESTAQUE</span>
+                <h2 id="rs-featured-name" class="rs-featured-name">Nenhuma magia</h2>
+                <p id="rs-featured-casts" class="rs-featured-meta">0 conjurações nesta partida</p>
+                <strong id="rs-featured-damage" class="rs-featured-damage rs-val-gold">—</strong>
+                <p id="rs-featured-share" class="rs-featured-meta">Lance selos na próxima incursão</p>
+                <div id="rs-featured-seals" class="rs-featured-seals">SEM REGISTRO</div>
+              </aside>
+            </section>
+
+            <section class="rs-split-grid rs-rewards-grid" aria-label="Recompensas e ritmo">
+              <article class="rs-card rs-rewards-card rs-pixel-box">
+                <h2 class="rs-section-title">Recompensas da expedição</h2>
+                <div class="rs-rewards-cols">
+                  <div class="rs-reward-col">
+                    <strong id="rs-reward-xp" class="rs-reward-val rs-val-gold">+0 XP</strong>
+                    <span class="rs-reward-sub">Experiência conquistada</span>
+                  </div>
+                  <div class="rs-rewards-divider" aria-hidden="true"></div>
+                  <div class="rs-reward-col">
+                    <strong id="rs-reward-recipes" class="rs-reward-val rs-val-mint">0 receitas</strong>
+                    <span id="rs-reward-recipes-sub" class="rs-reward-sub">Novas descobertas no grimório</span>
+                  </div>
+                </div>
+              </article>
+
+              <aside class="rs-card rs-rhythm-card rs-pixel-box">
+                <span class="rs-card-label rs-val-gold">RITMO DE CONJURAÇÃO</span>
+                <strong id="rs-cast-rhythm" class="rs-rhythm-val rs-val-cyan">—</strong>
+                <span class="rs-reward-sub">Tempo médio para conjurar uma magia</span>
+              </aside>
+            </section>
+
+            <section class="rs-actions-wrap" aria-label="Ações pós-expedição">
+              <div class="rs-actions-row">
+                <button id="rs-restart-btn" type="button" class="rs-btn rs-btn-primary rs-pixel-box">
+                  Reiniciar masmorra
+                </button>
+                <button id="rs-menu-btn" type="button" class="rs-btn rs-btn-secondary rs-pixel-box">
+                  Voltar ao menu
+                </button>
+              </div>
+              <p id="rs-cta-prompt" class="rs-cta-prompt">
+                Pronto para outra rodada? Reinicie a masmorra ou retorne ao menu.
+              </p>
+              <button id="rs-grimoire-btn" type="button" class="rs-grimoire-link">
+                Consultar grimório &nbsp;[G]
+              </button>
+            </section>
+          </main>
+
+          <footer class="rs-footer">
+            <button id="rs-footer-restart" type="button" class="rs-footer-btn">
+              <strong>R</strong> Reiniciar masmorra
+            </button>
+            <span class="rs-footer-mid">ARCANE COMBAT / RESULTADO DA EXPEDIÇÃO</span>
+            <button id="rs-footer-menu" type="button" class="rs-footer-btn">
+              <strong>ESC</strong> Voltar ao menu
+            </button>
+          </footer>
+        </div>
       </section>
     </div>
     <script type="module" src="/src/main.ts"></script>

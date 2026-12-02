@@ -1,7 +1,6 @@
 import type { EventBus } from '../systems/EventBus';
 import type { CameraStatusEvent } from '../types/vision';
 import type { VisionService } from '../vision/VisionService';
-import type { StartScreen } from './StartScreen';
 
 export class PauseMenuPanel {
   private readonly panel: HTMLElement;
@@ -18,7 +17,6 @@ export class PauseMenuPanel {
   constructor(
     private readonly visionService: VisionService,
     private readonly eventBus: EventBus,
-    private readonly startScreen: StartScreen,
   ) {
     this.panel = document.getElementById('pause-menu-panel') as HTMLElement;
     this.toggleBtn = document.getElementById('btn-toggle-menu') as HTMLButtonElement;
@@ -35,7 +33,7 @@ export class PauseMenuPanel {
     this.cameraBtn.addEventListener('click', this.handleToggleCamera);
     this.calibrateBtn?.addEventListener('click', this.handleOpenCalibration);
     this.restartBtn.addEventListener('click', this.handleRestart);
-    this.exitBtn.addEventListener('click', this.handleExit);
+    this.exitBtn.addEventListener('click', this.handleAbandon);
     window.addEventListener('keydown', this.handleKeyDown);
 
     this.unsubscribers.push(
@@ -56,12 +54,17 @@ export class PauseMenuPanel {
     const willOpen = this.panel.classList.contains('hidden');
     if (willOpen) {
       this.syncControls(this.visionService.isRunning());
+      this.panel.classList.remove('hidden');
+      this.eventBus.emit('game:paused', true);
+    } else {
+      this.close();
     }
-    this.panel.classList.toggle('hidden');
   };
 
   private readonly close = (): void => {
+    if (this.panel.classList.contains('hidden')) return;
     this.panel.classList.add('hidden');
+    this.eventBus.emit('game:paused', false);
   };
 
   private readonly handleOpenCalibration = (): void => {
@@ -70,10 +73,16 @@ export class PauseMenuPanel {
   };
 
   private readonly handleKeyDown = (event: KeyboardEvent): void => {
-    if (event.repeat || event.key !== 'Escape') return;
+    if (event.repeat || event.defaultPrevented || event.key !== 'Escape') return;
     if (!document.body.classList.contains('in-combat')) return;
 
-    const blockingIds = ['grimoire-panel', 'calibration-screen', 'progression-screen', 'evolution-overlay'];
+    const blockingIds = [
+      'grimoire-panel',
+      'calibration-screen',
+      'progression-screen',
+      'evolution-overlay',
+      'run-summary-screen',
+    ];
     for (const id of blockingIds) {
       const el = document.getElementById(id);
       if (el && !el.classList.contains('hidden')) {
@@ -112,10 +121,9 @@ export class PauseMenuPanel {
     this.eventBus.emit('game:restart', undefined);
   };
 
-  private readonly handleExit = (): void => {
+  private readonly handleAbandon = (): void => {
     this.close();
-    this.eventBus.emit('game:exit', undefined);
-    this.startScreen.show();
+    this.eventBus.emit('game:abandon', undefined);
   };
 
   private syncControls(cameraActive: boolean): void {
@@ -133,7 +141,7 @@ export class PauseMenuPanel {
     this.cameraBtn.removeEventListener('click', this.handleToggleCamera);
     this.calibrateBtn?.removeEventListener('click', this.handleOpenCalibration);
     this.restartBtn.removeEventListener('click', this.handleRestart);
-    this.exitBtn.removeEventListener('click', this.handleExit);
+    this.exitBtn.removeEventListener('click', this.handleAbandon);
     window.removeEventListener('keydown', this.handleKeyDown);
 
     for (const unsub of this.unsubscribers) {

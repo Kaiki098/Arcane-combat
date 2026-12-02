@@ -45,6 +45,27 @@ describe('GameState', () => {
     expect(state.getSnapshot().score).toBe(800);
   });
 
+  it('registra encerramento manual com markAbandoned() e congela pontuação e dano', () => {
+    const state = new GameState();
+    state.setLocation(2, 1);
+    state.addScore(350, 3);
+
+    state.markAbandoned();
+    const snap = state.getSnapshot();
+    expect(snap.isGameOver).toBe(true);
+    expect(snap.runOutcome).toBe('abandoned');
+
+    // Após encerramento manual, ignora dano, cura e pontuação extras
+    state.applyPlayerDamage(40);
+    state.addScore(150, 1);
+    expect(state.getSnapshot().hp).toBe(PLAYER_CONFIG.MAX_HP);
+    expect(state.getSnapshot().score).toBe(350);
+
+    state.reset();
+    expect(state.getSnapshot().isGameOver).toBe(false);
+    expect(state.getSnapshot().runOutcome).toBe('ongoing');
+  });
+
   it('cura respeita a vida máxima e a vida máxima pode aumentar', () => {
     const state = new GameState();
     state.applyPlayerDamage(50);
@@ -132,12 +153,16 @@ describe('GameState', () => {
     state.setLocation(3, 2);
     state.setUnlockedSeals(['fire', 'ice', 'lightning']);
     state.setTurnPhase('enemy_turn');
+    state.addShield(30);
+    state.addNextCombatDamageBonus(0.25);
     state.markVictory();
 
     state.reset();
     const snap = state.getSnapshot();
     expect(snap.hp).toBe(PLAYER_CONFIG.MAX_HP);
     expect(snap.maxHp).toBe(PLAYER_CONFIG.MAX_HP);
+    expect(snap.shield).toBe(0);
+    expect(snap.nextCombatDamageBonus).toBe(0);
     expect(snap.score).toBe(0);
     expect(snap.enemiesDefeated).toBe(0);
     expect(snap.floor).toBe(1);
@@ -149,5 +174,41 @@ describe('GameState', () => {
     expect(snap.turnPhase).toBe('exploring');
     expect(snap.isGameOver).toBe(false);
     expect(snap.runOutcome).toBe('ongoing');
+  });
+
+  it('absorve dano com Escudo Arcano, preserva mínimo 1 HP fora de combate e gerencia Sobrecarga', () => {
+    const state = new GameState();
+    state.addShield(25);
+    state.addNextCombatDamageBonus(0.25);
+    expect(state.getSnapshot().shield).toBe(25);
+    expect(state.getSnapshot().nextCombatDamageBonus).toBeCloseTo(0.25);
+
+    // Dano em combate absorvido parcialmente pelo Escudo
+    expect(state.applyPlayerDamage(15)).toBe(false);
+    expect(state.getSnapshot().shield).toBe(10);
+    expect(state.getSnapshot().hp).toBe(PLAYER_CONFIG.MAX_HP);
+
+    expect(state.applyPlayerDamage(20)).toBe(false);
+    expect(state.getSnapshot().shield).toBe(0);
+    expect(state.getSnapshot().hp).toBe(PLAYER_CONFIG.MAX_HP - 10);
+
+    // Armadilha (respeita escudo e nunca mata abaixo de 1 HP)
+    state.addShield(8);
+    const trapHit = state.applyNonLethalDamage(12, false);
+    expect(trapHit).toEqual({ shieldAbsorbed: 8, hpLost: 4 });
+    expect(state.getSnapshot().shield).toBe(0);
+    expect(state.getSnapshot().hp).toBe(PLAYER_CONFIG.MAX_HP - 14);
+
+    // Pacto de Altar (ignora escudo e preserva mínimo 1 HP)
+    state.addShield(30);
+    const pactHit = state.applyNonLethalDamage(500, true);
+    expect(pactHit.shieldAbsorbed).toBe(0);
+    expect(state.getSnapshot().shield).toBe(30);
+    expect(state.getSnapshot().hp).toBe(1);
+    expect(state.getSnapshot().isGameOver).toBe(false);
+
+    // Limpeza da Sobrecarga ao encerrar o combate
+    state.clearNextCombatDamageBonus();
+    expect(state.getSnapshot().nextCombatDamageBonus).toBe(0);
   });
 });

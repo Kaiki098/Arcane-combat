@@ -79,7 +79,8 @@ export type DungeonCellType =
   | 'boss'
   | 'exit'
   | 'secret_wall'
-  | 'secret_cache';
+  | 'secret_cache'
+  | 'trap';
 
 export type ExploreAction =
   | 'forward'
@@ -87,7 +88,8 @@ export type ExploreAction =
   | 'turn_left'
   | 'turn_right'
   | 'strafe_left'
-  | 'strafe_right';
+  | 'strafe_right'
+  | 'disarm';
 
 export interface DungeonMinimapSnapshot {
   width: number;
@@ -99,6 +101,7 @@ export interface DungeonMinimapSnapshot {
   explored: boolean[][];
   hasFloorKey: boolean;
   bossDefeated: boolean;
+  trapAhead: boolean;
 }
 
 export interface TempoInfo {
@@ -115,11 +118,51 @@ export interface LastCastInfo {
   fizzled: boolean;
 }
 
-export type RunOutcome = 'ongoing' | 'victory' | 'defeat';
+export type RunOutcome = 'ongoing' | 'victory' | 'defeat' | 'abandoned';
+export type FinishedRunOutcome = Exclude<RunOutcome, 'ongoing'>;
+
+export interface SpellDamageStat {
+  recipeId: string;
+  name: string;
+  element: SpellElement;
+  seals: readonly SpellElement[];
+  casts: number;
+  totalDamage: number;
+  /** Porcentagem do dano total da expedição (0..100) */
+  damageSharePercent: number;
+  /** Proporção em relação à magia líder (0..1) para largura relativa da barra */
+  relativeToLeader: number;
+}
+
+export interface RunSummarySnapshot {
+  outcome: FinishedRunOutcome;
+  score: number;
+  durationMs: number;
+  enemiesDefeated: number;
+  totalCasts: number;
+  totalDamageDealt: number;
+  averageDamagePerCast: number;
+  totalDamageTaken: number;
+  highestHit: number;
+  fastCasts: number;
+  fastCastPercent: number;
+  averageCastDurationMs: number;
+  xpEarned: number;
+  recipesDiscovered: number;
+  floor: number;
+  totalFloors: number;
+  roomNumber: number;
+  totalRoomsInFloor: number;
+  biomeName: string;
+  spellBreakdown: SpellDamageStat[];
+  featuredSpell: SpellDamageStat | null;
+}
 
 export interface GameStateSnapshot {
   hp: number;
   maxHp: number;
+  shield: number;
+  nextCombatDamageBonus: number;
   score: number;
   floor: number;
   totalFloors: number;

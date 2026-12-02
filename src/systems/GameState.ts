@@ -14,6 +14,8 @@ import type { RecognizedGesture } from '../types/vision';
 export class GameState {
   private hp: number = PLAYER_CONFIG.MAX_HP;
   private maxHp: number = PLAYER_CONFIG.MAX_HP;
+  private shield = 0;
+  private nextCombatDamageBonus = 0;
   private score = 0;
   private floor = 1;
   private roomNumber = 1;
@@ -33,6 +35,8 @@ export class GameState {
   public reset(): void {
     this.hp = PLAYER_CONFIG.MAX_HP;
     this.maxHp = PLAYER_CONFIG.MAX_HP;
+    this.shield = 0;
+    this.nextCombatDamageBonus = 0;
     this.score = 0;
     this.floor = 1;
     this.roomNumber = 1;
@@ -125,6 +129,20 @@ export class GameState {
     this.heal(Math.round(this.maxHp * Math.max(0, fraction)));
   }
 
+  public addShield(amount: number): void {
+    if (this.isGameOver || amount <= 0) return;
+    this.shield += Math.round(amount);
+  }
+
+  public addNextCombatDamageBonus(bonus: number): void {
+    if (this.isGameOver || bonus <= 0) return;
+    this.nextCombatDamageBonus = Math.round((this.nextCombatDamageBonus + bonus) * 100) / 100;
+  }
+
+  public clearNextCombatDamageBonus(): void {
+    this.nextCombatDamageBonus = 0;
+  }
+
   public addScore(points: number, defeatedDelta = 1): void {
     if (this.isGameOver) return;
     this.score += Math.max(0, points);
@@ -133,12 +151,42 @@ export class GameState {
 
   public applyPlayerDamage(amount: number): boolean {
     if (this.isGameOver || amount <= 0) return this.isGameOver;
-    this.hp = Math.max(0, this.hp - amount);
+    const absorbed = Math.min(this.shield, amount);
+    this.shield -= absorbed;
+    const remaining = amount - absorbed;
+    if (remaining > 0) {
+      this.hp = Math.max(0, this.hp - remaining);
+    }
     if (this.hp === 0) {
       this.isGameOver = true;
       this.runOutcome = 'defeat';
     }
     return this.isGameOver;
+  }
+
+  /**
+   * Aplica dano fora de combate (armadilhas ou pactos de altar) preservando no mínimo 1 HP.
+   * Quando `bypassShield === false` (armadilhas), o Escudo Arcano absorve o dano primeiro.
+   */
+  public applyNonLethalDamage(
+    amount: number,
+    bypassShield = false,
+  ): { shieldAbsorbed: number; hpLost: number } {
+    if (this.isGameOver || amount <= 0) {
+      return { shieldAbsorbed: 0, hpLost: 0 };
+    }
+
+    let shieldAbsorbed = 0;
+    let remaining = Math.round(amount);
+    if (!bypassShield && this.shield > 0) {
+      shieldAbsorbed = Math.min(this.shield, remaining);
+      this.shield -= shieldAbsorbed;
+      remaining -= shieldAbsorbed;
+    }
+
+    const hpLost = remaining > 0 ? Math.min(Math.max(0, this.hp - 1), remaining) : 0;
+    this.hp -= hpLost;
+    return { shieldAbsorbed, hpLost };
   }
 
   public markVictory(): void {
@@ -147,10 +195,18 @@ export class GameState {
     this.runOutcome = 'victory';
   }
 
+  public markAbandoned(): void {
+    if (this.isGameOver) return;
+    this.isGameOver = true;
+    this.runOutcome = 'abandoned';
+  }
+
   public getSnapshot(): GameStateSnapshot {
     return {
       hp: this.hp,
       maxHp: this.maxHp,
+      shield: this.shield,
+      nextCombatDamageBonus: this.nextCombatDamageBonus,
       score: this.score,
       floor: this.floor,
       totalFloors: DUNGEON_CONFIG.TOTAL_FLOORS,

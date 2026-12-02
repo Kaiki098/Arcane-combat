@@ -14,6 +14,8 @@ export interface RecipeDamageOptions {
   masteryMultiplier?: number;
   /** O alvo está sob efeito de slow (ativa bonusVsSlowed da receita) */
   targetIsSlowed?: boolean;
+  /** Multiplicador extra de bênçãos/sobrecarga para o combate atual (padrão 1.0) */
+  bonusMultiplier?: number;
 }
 
 export class CombatSystem {
@@ -28,6 +30,7 @@ export class CombatSystem {
     const critMultiplier = options.critMultiplier ?? 1.5;
     const tempoMultiplier = options.tempoMultiplier ?? 1.0;
     const masteryMultiplier = options.masteryMultiplier ?? 1.0;
+    const bonusMultiplier = options.bonusMultiplier ?? 1.0;
     const roll = options.randomValue ?? Math.random();
 
     const isCritical = Boolean(recipe.guaranteedCrit) || roll < critChance;
@@ -38,6 +41,7 @@ export class CombatSystem {
       matchup.multiplier *
       tempoMultiplier *
       masteryMultiplier *
+      bonusMultiplier *
       slowedBonus *
       (isCritical ? critMultiplier : 1);
 

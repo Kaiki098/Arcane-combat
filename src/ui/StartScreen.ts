@@ -35,7 +35,7 @@ export class StartScreen {
   }
 
   public show(): void {
-    document.body.classList.remove('in-combat');
+    document.body.classList.remove('in-combat', 'in-run-summary');
     document.body.classList.add('in-sanctuary');
     this.root.classList.remove('hidden');
     this.enterBtn.disabled = false;
@@ -43,7 +43,7 @@ export class StartScreen {
   }
 
   public hide(): void {
-    document.body.classList.remove('in-sanctuary');
+    document.body.classList.remove('in-sanctuary', 'in-run-summary');
     document.body.classList.add('in-combat');
     this.root.classList.add('hidden');
   }

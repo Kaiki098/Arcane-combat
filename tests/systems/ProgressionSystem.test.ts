@@ -241,4 +241,48 @@ describe('ProgressionSystem', () => {
     // A sequência guiada recomeça do selo de Gelo
     expect(progression.onRoomCleared(grimoire).cards[0]).toMatchObject({ element: 'ice' });
   });
+
+  it('aplica cartas de Altar e Câmara Secreta com hpCost, escudo, sobrecarga, dica e pontuação', () => {
+    const { grimoire, progression } = setup();
+
+    const pactCard: RewardCard = {
+      id: 'shrine_pact:extra_charge',
+      kind: 'extra_charge',
+      title: 'Pacto: Carga Extra',
+      description: '',
+      hpCost: 20,
+    };
+    const pactEffect = progression.applyReward(pactCard, grimoire);
+    expect(pactEffect).toMatchObject({
+      maxChargesDelta: 1,
+      hpCost: 20,
+    });
+
+    const giftCard: RewardCard = {
+      id: 'shrine:wisdom:scalding_steam',
+      kind: 'arcane_gift',
+      recipeId: 'scalding_steam',
+      title: 'Meditação Arcana',
+      description: '',
+      shieldDelta: 15,
+      nextCombatBonusDelta: 0.25,
+      scoreDelta: 100,
+    };
+    const giftEffect = progression.applyReward(giftCard, grimoire);
+    expect(giftEffect).toMatchObject({
+      shieldDelta: 15,
+      nextCombatBonusDelta: 0.25,
+      scoreDelta: 100,
+    });
+    expect(grimoire.getHintLevel('scalding_steam')).toBe(1);
+
+    const shrineHeal: RewardCard = {
+      id: 'shrine:restore',
+      kind: 'recovery',
+      title: 'Restauração',
+      description: '',
+      healFractionOverride: 0.3,
+    };
+    expect(progression.applyReward(shrineHeal, grimoire).healFraction).toBeCloseTo(0.3);
+  });
 });

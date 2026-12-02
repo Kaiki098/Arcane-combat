@@ -78,3 +78,110 @@ export function renderHandIcon(kind: 'one_finger' | 'open_palm' | 'closed_fist',
       return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" aria-hidden="true"><path d="M6 10h12v8H6v-8zm2-2h8v2H8V8zm2 4h4" stroke="${color}" stroke-width="2"/></svg>`;
   }
 }
+
+/**
+ * Ilustração pixel-art para o estado de Derrota: cristal arcano partido com aura carmesim.
+ * Proporção 190x160 (grid 38x32) combinando com o estilo do Baú de Vitória do Figma.
+ */
+export function renderDefeatIllustration(): string {
+  return `
+    <svg class="rs-hero-svg" viewBox="0 0 38 32" width="190" height="160" shape-rendering="crispEdges" aria-hidden="true">
+      <!-- Partículas carmesim -->
+      <rect x="6" y="7" width="1" height="3" fill="#FF9466"/>
+      <rect x="5" y="8" width="3" height="1" fill="#FF9466"/>
+      <rect x="31" y="6" width="1" height="3" fill="#FF9466"/>
+      <rect x="30" y="7" width="3" height="1" fill="#FF9466"/>
+      <rect x="33" y="18" width="2" height="2" fill="#E04F5F"/>
+      <rect x="4" y="20" width="2" height="2" fill="#69517D"/>
+
+      <!-- Sombra de base -->
+      <rect x="9" y="27" width="20" height="3" fill="#07050E"/>
+      <rect x="11" y="26" width="16" height="2" fill="#161222"/>
+
+      <!-- Fragmento esquerdo do orbe/cristal -->
+      <rect x="11" y="9" width="7" height="15" fill="#100D1C"/>
+      <rect x="10" y="11" width="9" height="11" fill="#100D1C"/>
+      <rect x="12" y="10" width="5" height="13" fill="#463655"/>
+      <rect x="11" y="12" width="6" height="9" fill="#69517D"/>
+      <rect x="12" y="12" width="3" height="5" fill="#FF9466"/>
+      <rect x="12" y="12" width="2" height="2" fill="#F8CD72"/>
+
+      <!-- Fenda brilhante central -->
+      <rect x="17" y="11" width="2" height="3" fill="#100D1C"/>
+      <rect x="18" y="14" width="2" height="4" fill="#100D1C"/>
+      <rect x="17" y="18" width="2" height="4" fill="#100D1C"/>
+      <rect x="18" y="12" width="1" height="2" fill="#FF9466"/>
+      <rect x="19" y="15" width="1" height="3" fill="#F8CD72"/>
+      <rect x="18" y="19" width="1" height="2" fill="#E04F5F"/>
+
+      <!-- Fragmento direito deslocado -->
+      <rect x="20" y="8" width="7" height="15" fill="#100D1C"/>
+      <rect x="19" y="10" width="9" height="11" fill="#100D1C"/>
+      <rect x="21" y="9" width="5" height="13" fill="#2B2143"/>
+      <rect x="21" y="11" width="6" height="9" fill="#E04F5F"/>
+      <rect x="22" y="11" width="3" height="6" fill="#FF9466"/>
+      <rect x="24" y="11" width="2" height="2" fill="#FFF1D0"/>
+
+      <!-- Cacos flutuando -->
+      <rect x="16" y="4" width="4" height="4" fill="#100D1C"/>
+      <rect x="17" y="5" width="2" height="2" fill="#E04F5F"/>
+      <rect x="27" y="14" width="4" height="4" fill="#100D1C"/>
+      <rect x="28" y="15" width="2" height="2" fill="#F8CD72"/>
+      <rect x="8" y="23" width="4" height="3" fill="#100D1C"/>
+      <rect x="9" y="24" width="2" height="1" fill="#FF9466"/>
+
+      <!-- Aro dourado quebrado da base -->
+      <rect x="12" y="23" width="14" height="4" fill="#100D1C"/>
+      <rect x="13" y="24" width="5" height="2" fill="#F8CD72"/>
+      <rect x="20" y="24" width="5" height="2" fill="#FF9466"/>
+      <rect x="18" y="24" width="2" height="2" fill="#100D1C"/>
+    </svg>
+  `;
+}
+
+/**
+ * Ilustração pixel-art para o estado de Encerramento Manual: portal de retorno / grimório selado.
+ * Proporção 190x160 (grid 38x32) combinando com o estilo do Baú de Vitória do Figma.
+ */
+export function renderAbandonedIllustration(): string {
+  return `
+    <svg class="rs-hero-svg" viewBox="0 0 38 32" width="190" height="160" shape-rendering="crispEdges" aria-hidden="true">
+      <!-- Estrelas arcanas -->
+      <rect x="6" y="6" width="1" height="3" fill="#F8CD72"/>
+      <rect x="5" y="7" width="3" height="1" fill="#F8CD72"/>
+      <rect x="31" y="7" width="1" height="3" fill="#88DCF2"/>
+      <rect x="30" y="8" width="3" height="1" fill="#88DCF2"/>
+      <rect x="18" y="2" width="1" height="3" fill="#F8CD72"/>
+      <rect x="17" y="3" width="3" height="1" fill="#F8CD72"/>
+
+      <!-- Arco externo do portal rúnico -->
+      <rect x="10" y="7" width="18" height="22" fill="#100D1C"/>
+      <rect x="9" y="9" width="20" height="20" fill="#100D1C"/>
+      <rect x="11" y="8" width="16" height="20" fill="#463655"/>
+      <rect x="10" y="10" width="18" height="18" fill="#69517D"/>
+
+      <!-- Detalhes dourados do portal -->
+      <rect x="12" y="8" width="14" height="2" fill="#F8CD72"/>
+      <rect x="10" y="10" width="2" height="16" fill="#F8CD72"/>
+      <rect x="26" y="10" width="2" height="16" fill="#F8CD72"/>
+      <rect x="12" y="9" width="2" height="1" fill="#FFF1D0"/>
+      <rect x="24" y="9" width="2" height="1" fill="#FFF1D0"/>
+
+      <!-- Vórtice interno ciano/violeta -->
+      <rect x="13" y="11" width="12" height="15" fill="#100D1C"/>
+      <rect x="14" y="12" width="10" height="13" fill="#2B2143"/>
+      <rect x="15" y="13" width="8" height="11" fill="#88DCF2"/>
+      <rect x="16" y="15" width="6" height="7" fill="#86E0AC"/>
+      <rect x="18" y="17" width="2" height="3" fill="#FFF1D0"/>
+
+      <!-- Runas no vórtice -->
+      <rect x="15" y="14" width="2" height="1" fill="#FFF1D0"/>
+      <rect x="21" y="21" width="2" height="1" fill="#FFF1D0"/>
+
+      <!-- Base de pedra -->
+      <rect x="7" y="26" width="24" height="4" fill="#100D1C"/>
+      <rect x="8" y="27" width="22" height="2" fill="#463655"/>
+      <rect x="9" y="27" width="20" height="1" fill="#F8CD72"/>
+    </svg>
+  `;
+}

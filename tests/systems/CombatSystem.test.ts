@@ -107,4 +107,13 @@ describe('CombatSystem', () => {
     });
     expect(res.statusEffect).toBeNull();
   });
+
+  it('aplica bonusMultiplier de Sobrecarga Arcana sobre o dano final', () => {
+    const res = combat.calculateRecipeDamage(recipe('fireball'), 'neutral', {
+      randomValue: 0.9,
+      bonusMultiplier: 1.25,
+    });
+    expect(res.finalDamage).toBe(Math.round(24 * 1.25));
+    expect(res.multiplier).toBeCloseTo(1.25);
+  });
 });

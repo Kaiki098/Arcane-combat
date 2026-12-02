@@ -443,4 +443,67 @@ describe('DungeonMapSystem (Topologia 11×11)', () => {
     expect(lookingBack[1].cellBiome).toBe('portal_gallery');
     expect(lookingBack[2].frontFace?.variant).toBe('landmark_portals');
   });
+
+  it('posiciona Armadilhas Rúnicas contornáveis e permite desarmar à frente ou disparar ao pisar', () => {
+    const map = new DungeonMapSystem();
+    const dungeon = new DungeonSystem();
+
+    // 1. Invariante em múltiplas seeds: Andar 1 tem 1 armadilha, Andares 2–3 têm 1–2,
+    // e sempre existe caminho livre de armadilhas até o Portão Rúnico
+    for (let floor = 1; floor <= 3; floor++) {
+      for (let seed = 1; seed <= 12; seed++) {
+        map.generateFloor(floor, createSeededRng(floor * 1000 + seed * 37));
+        const grid = map.getRawGrid();
+        const traps = findCells(grid, 'trap');
+        if (floor === 1) {
+          expect(traps).toHaveLength(1);
+        } else {
+          expect(traps.length).toBeGreaterThanOrEqual(1);
+          expect(traps.length).toBeLessThanOrEqual(2);
+        }
+
+        const door = findCells(grid, 'boss_door')[0];
+        const safeReach = bfsReachable(
+          grid,
+          DUNGEON_START_X,
+          DUNGEON_START_Y,
+          new Set(['wall', 'boss_door', 'secret_wall', 'trap']),
+        );
+        expect(safeReach.has(`${door.x},${door.y + 1}`)).toBe(true);
+      }
+    }
+
+    // 2. Desarme seguro à frente (depth = 1)
+    map.generateFloor(1, createSeededRng(42));
+    const trap = findCells(map.getRawGrid(), 'trap')[0];
+    const grid = map.getRawGrid();
+    const adjacent = DIRS.find((d) => {
+      const ax = trap.x - d.dx;
+      const ay = trap.y - d.dy;
+      return grid[ay]?.[ax] === 'floor';
+    })!;
+
+    walkTo(map, dungeon, trap.x - adjacent.dx, trap.y - adjacent.dy, {
+      allowBlocked: new Set(['wall', 'boss_door', 'secret_wall', 'trap']),
+      clearEncounters: true,
+    });
+    faceDirection(map, adjacent.dir);
+    expect(map.hasTrapAhead()).toBe(true);
+    expect(map.getMinimapSnapshot().trapAhead).toBe(true);
+
+    const disarmRes = map.disarmTrapAhead();
+    expect(disarmRes.outcome).toBe('trap_disarmed');
+    expect(map.hasTrapAhead()).toBe(false);
+    expect(map.getRawGrid()[trap.y][trap.x]).toBe('floor');
+
+    // 3. Disparar armadilha ao pisar direto sem desarmar
+    map.generateFloor(1, createSeededRng(42));
+    const trap2 = findCells(map.getRawGrid(), 'trap')[0];
+    const stepRes = walkTo(map, dungeon, trap2.x, trap2.y, {
+      allowBlocked: new Set(['wall', 'boss_door', 'secret_wall']),
+      clearEncounters: true,
+    });
+    expect(stepRes?.outcome).toBe('trap_triggered');
+    expect(map.getRawGrid()[trap2.y][trap2.x]).toBe('floor');
+  });
 });

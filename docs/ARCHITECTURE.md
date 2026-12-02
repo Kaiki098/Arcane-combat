@@ -14,9 +14,9 @@ Webcam (MediaStream)
         ├─> GestureRecognizer (Lógica pura: ângulos/vetores/polegar + janelas por gesto)
         └─> EventBus / VisionSnapshot
               └─> DungeonScene (Phaser 4, 1ª Pessoa 2.5D)
-                    ├─> SealSystem / TempoSystem / RecipeBook / CombatSystem
-                    ├─> DungeonMapSystem / DungeonSystem / ProgressionSystem / GrimoireStore / ProfileStore / GameState
-                    └─> HUD (Minimapa, Selos & Tempo), SanctuaryNav, CalibrationScreen, GrimoirePanel, ProgressionScreen, EvolutionOverlay & WebcamPanel
+                    ├─> SealSystem / TempoSystem / RecipeBook / CombatSystem / RunStatsTracker
+                    ├─> DungeonMapSystem / DungeonSystem / PoiSystem / ProgressionSystem / GrimoireStore / ProfileStore / GameState
+                    └─> HUD (Minimapa, Selos & Tempo), SanctuaryNav, CalibrationScreen, GrimoirePanel, ProgressionScreen, EvolutionOverlay, RunSummaryScreen & WebcamPanel
 ```
 
 ## 2. Estrutura de Diretórios Implementada
@@ -30,28 +30,28 @@ src/
 ├── styles/          # main.css (design system Pixel-Art Dark Arcane para todas as telas)
 ├── types/           # vision.ts, visionPorts.ts, storage.ts, game.ts e events.ts
 ├── vision/          # CameraManager, OpenCvProcessor, HandTracker, GestureRecognizer, VisionOverlay e VisionService
-├── systems/         # Regras puras (EventBus, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, CombatSystem, DungeonSystem, DungeonMapSystem, GameState)
+├── systems/         # Regras puras (EventBus, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, PoiSystem, CombatSystem, DungeonSystem, DungeonMapSystem, RunStatsTracker, GameState)
 ├── game/            # PhaserGame + audio (bgm) + scenes (Boot, Menu, DungeonScene, GameOver) + entities (DungeonEnemy) + renderers (BiomeRenderer)
-├── ui/              # StartScreen, SanctuaryNav, CalibrationScreen, GrimoirePanel, ProgressionScreen, EvolutionOverlay, HudManager, PauseMenuPanel, BrowserStorage, WebcamPanel e pixelIcons
+├── ui/              # StartScreen, SanctuaryNav, CalibrationScreen, GrimoirePanel, ProgressionScreen, EvolutionOverlay, RunSummaryScreen, HudManager, PauseMenuPanel, BrowserStorage, WebcamPanel e pixelIcons
 └── main.ts          # Composition Root: instancia dependências e conecta Visão, Jogo, Perfil, Grimório e UI
 
 tests/
 ├── config/          # biomes.test.ts
 ├── vision/          # GestureRecognizer.test.ts e VisionService.test.ts
-└── systems/         # EventBus, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, CombatSystem, DungeonSystem, DungeonMapSystem e GameState
+└── systems/         # EventBus, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, PoiSystem, CombatSystem, DungeonSystem, DungeonMapSystem, RunStatsTracker e GameState
 ```
 
 ## 3. Contratos Principais
 
-- **Comunicação Visão ↔ Jogo:** O módulo `src/vision/` publica `VisionSnapshot` e eventos via `EventBus` (`src/systems/EventBus.ts`). O jogo consome `stableGesture`, `handDetected` e `motionEnergy` sem depender de mira manual.
-- **Exploração em Grid ↔ HUD:** Durante `turnPhase === 'exploring'`, `DungeonScene` aceita teclado (`WASD`/Setas/`Q`/`E`) e eventos `'explore:action'` emitidos pelos botões da HUD, navegando em um grid `11×11` de 3 andares (`DUNGEON_CONFIG.TOTAL_FLOORS = 3`, `ROOMS_PER_FLOOR = 2`: 1 encontro comum guardando a Chave Arcana + 1 Guardião único por andar), com ala oposta de exploração, loop central, Portão Rúnico (`boss_door`), parede secreta (`secret_wall` / `secret_cache`) e Portal pós-Guardião (`exit`). `DungeonMapSystem` projeta fatias 2.5D com oclusão e Fog of War real para o `BiomeRenderer` e publica `DungeonMinimapSnapshot` (`hasFloorKey`, `bossDefeated`) no `GameState`.
-- **Comunicação Jogo ↔ UI de Evolução e Fim de Run:** Ao concluir um combate, `DungeonScene` emite `'reward:offer'` (com contexto de andar, sala e chefe) no `EventBus` e aguarda `'reward:chosen'` emitido por `EvolutionOverlay`. Ao derrotar o Guardião Final do Andar 3 e atravessar o Portal da Vitória, `GameState.markVictory()` marca `runOutcome: 'victory'`, `ProfileStore.recordVictory()` persiste `bestFloor`/`victories`/XP e `GameOverScene` exibe a tela de Vitória ou Derrota com retorno ao Santuário (`'game:exit'`).
+- **Comunicação Visão ↔ Jogo:** O módulo `src/vision/` publica `VisionSnapshot` e eventos via `EventBus` (`src/systems/EventBus.ts`). O jogo consome `stableGesture`, `handDetected` e `motionEnergy` em combate (selos), na tela de escolhas e na exploração (`closed_fist` dissipa Armadilhas Rúnicas à frente).
+- **Exploração em Grid ↔ HUD:** Durante `turnPhase === 'exploring'`, `DungeonScene` aceita teclado (`WASD`/Setas/`Q`/`E`/`F`/`Espaço`), gesto `✊` (quando há armadilha à frente) e eventos `'explore:action'` da HUD, navegando em um grid `11×11` de 3 andares (`DUNGEON_CONFIG.TOTAL_FLOORS = 3`, `ROOMS_PER_FLOOR = 2`) com ala de Chave, ala de exploração (Baú, Altar, Parede Secreta), Armadilhas Rúnicas (`trap`), loop central, Portão Rúnico (`boss_door`) e Portal pós-Guardião (`exit`). `DungeonMapSystem` projeta fatias 2.5D com oclusão e Fog of War real para o `BiomeRenderer` e publica `DungeonMinimapSnapshot` (`hasFloorKey`, `bossDefeated`, `trapAhead`) no `GameState`.
+- **Comunicação Jogo ↔ UI de Evolução, POIs e Fim de Run:** Ao concluir combates ou interagir com Altares (`mode: 'shrine'`) e Câmaras Secretas (`mode: 'secret_cache'`), `DungeonScene` emite `'reward:offer'` (montado via `ProgressionSystem` ou `PoiSystem`) e aguarda `'reward:chosen'` do `EvolutionOverlay`. Baús e POIs alimentam `shield` e `nextCombatDamageBonus` em `GameState` (consumidos por `CombatSystem` e exibidos no `HudManager`). Durante toda a expedição, `RunStatsTracker` acumula tempo ativo (pausado via `'game:paused'`), magias lançadas, dano causado/recebido, maior golpe, conjurações rápidas, ritmo médio e ranking por magia. Ao finalizar a partida — por vitória (`markVictory()` no Portal da Vitória do Andar 3 + `ProfileStore.recordVictory()`), derrota (`hp === 0`) ou encerramento manual (`'game:abandon'` via `PauseMenuPanel` → `markAbandoned()`) — `DungeonScene` emite `'game:over'` com `RunSummarySnapshot` e transita o Phaser para `GameOverScene` (cena de espera). `RunSummaryScreen` exibe o relatório completo da expedição com atalhos para reiniciar (`R` → `'game:restart'`), consultar o Grimório (`G`, retornando ao resumo via `body.in-run-summary`) ou voltar ao menu (`ESC` → `'game:exit'`).
 - **Inversão de Dependência:** Interfaces em `src/types/visionPorts.ts` e `src/types/storage.ts` (`IKeyValueStorage`) permitem testar `VisionService`, `GrimoireStore` e `ProfileStore` de forma determinística sem webcam ou `localStorage`.
 
 ## 4. Estratégia de Testes
 
 Utilizamos **Vitest** com separação estrita entre:
-1. **Lógica pura:** `GestureRecognizer`, `SealSystem`, `TempoSystem`, `RecipeBook`, `GrimoireStore`, `ProfileStore`, `ProgressionSystem`, `CombatSystem`, `DungeonSystem`, `DungeonMapSystem`, `GameState` e `EventBus`.
+1. **Lógica pura:** `GestureRecognizer`, `SealSystem`, `TempoSystem`, `RecipeBook`, `GrimoireStore`, `ProfileStore`, `ProgressionSystem`, `PoiSystem`, `CombatSystem`, `DungeonSystem`, `DungeonMapSystem`, `RunStatsTracker`, `GameState` e `EventBus`.
 2. **Orquestração:** `VisionService` testado com fakes para câmera, OpenCV e MediaPipe.
 
 Consulte os detalhes das decisões em [docs/adr/README.md](./adr/README.md).

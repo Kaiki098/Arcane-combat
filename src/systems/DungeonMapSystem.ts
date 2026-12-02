@@ -66,6 +66,8 @@ export type MoveOutcome =
   | 'door_unlocked'
   | 'secret_revealed'
   | 'secret_cache'
+  | 'trap_triggered'
+  | 'trap_disarmed'
   | 'floor_exit';
 
 export interface MoveResult {
@@ -225,9 +227,52 @@ export class DungeonMapSystem {
       }
     }
 
-    // 7. Pré-gera todas as faces de parede, porta e parede secreta para permanência 360°
+    // 7. Armadilhas Rúnicas visíveis em 2.5D (1 no Andar 1; 1–2 nos Andares 2–3), sempre contornáveis
+    this.placeRunicTraps(randomFn);
+
+    // 8. Pré-gera todas as faces de parede, porta e parede secreta para permanência 360°
     this.pregenerateWallFaces(randomFn);
     this.revealAroundPlayer();
+  }
+
+  private placeRunicTraps(randomFn: () => number): void {
+    const trapCount = this.floor === 1 ? 1 : randomFn() < 0.65 ? 2 : 1;
+
+    const allLoopSlots: Array<{ x: number; y: number; side: 'west' | 'east' }> = [
+      { x: 4, y: 6, side: 'west' },
+      { x: 6, y: 6, side: 'east' },
+    ];
+    const loopSlots = allLoopSlots.filter((s) => this.cells[s.y][s.x] === 'floor');
+
+    const allWingSlots: Array<{ x: number; y: number; side: 'west' | 'east' }> = [
+      { x: LEFT_WING_X, y: 7, side: 'west' },
+      { x: RIGHT_WING_X, y: 7, side: 'east' },
+      { x: LEFT_WING_X, y: 5, side: 'west' },
+      { x: RIGHT_WING_X, y: 5, side: 'east' },
+    ];
+    const wingSlots = allWingSlots.filter((s) => this.cells[s.y][s.x] === 'floor');
+
+    if (trapCount === 1) {
+      const combined = [...loopSlots, ...wingSlots];
+      const pick = combined[Math.floor(randomFn() * combined.length)];
+      if (pick) {
+        this.cells[pick.y][pick.x] = 'trap';
+      }
+      return;
+    }
+
+    // Com 2 armadilhas: coloca 1 em um lado do loop e 1 na ala oposta para manter rota limpa alternativa
+    const loopPick = loopSlots[Math.floor(randomFn() * loopSlots.length)];
+    if (loopPick) {
+      this.cells[loopPick.y][loopPick.x] = 'trap';
+    }
+    const oppositeWings = loopPick
+      ? wingSlots.filter((w) => w.side !== loopPick.side)
+      : wingSlots;
+    const wingPick = oppositeWings[Math.floor(randomFn() * oppositeWings.length)] ?? wingSlots[0];
+    if (wingPick) {
+      this.cells[wingPick.y][wingPick.x] = 'trap';
+    }
   }
 
   private carveExternalAlcove(
@@ -417,6 +462,38 @@ export class DungeonMapSystem {
     return this.stepInDirection(right, dungeonSystem, randomFn);
   }
 
+  /** Retorna true quando há uma Armadilha Rúnica imediatamente à frente (depth = 1). */
+  public hasTrapAhead(): boolean {
+    const delta = DIRECTION_DELTA[this.direction];
+    const nx = this.playerX + delta.dx;
+    const ny = this.playerY + delta.dy;
+    return this.inBounds(nx, ny) && this.cells[ny][nx] === 'trap';
+  }
+
+  /** Dissipa com segurança a Armadilha Rúnica à frente sem pisar nela. */
+  public disarmTrapAhead(): MoveResult {
+    const delta = DIRECTION_DELTA[this.direction];
+    const nx = this.playerX + delta.dx;
+    const ny = this.playerY + delta.dy;
+    if (!this.inBounds(nx, ny) || this.cells[ny][nx] !== 'trap') {
+      return {
+        outcome: 'blocked',
+        x: this.playerX,
+        y: this.playerY,
+        direction: this.direction,
+      };
+    }
+
+    this.cells[ny][nx] = 'floor';
+    this.revealAroundPlayer();
+    return {
+      outcome: 'trap_disarmed',
+      x: this.playerX,
+      y: this.playerY,
+      direction: this.direction,
+    };
+  }
+
   private stepInDirection(
     moveDir: CardinalDirection,
     dungeonSystem: DungeonSystem,
@@ -542,6 +619,16 @@ export class DungeonMapSystem {
       };
     }
 
+    if (targetCell === 'trap') {
+      this.cells[ny][nx] = 'floor';
+      return {
+        outcome: 'trap_triggered',
+        x: this.playerX,
+        y: this.playerY,
+        direction: this.direction,
+      };
+    }
+
     if (targetCell === 'exit') {
       return {
         outcome: 'floor_exit',
@@ -652,6 +739,7 @@ export class DungeonMapSystem {
       explored: this.explored.map((row) => [...row]),
       hasFloorKey: this.hasFloorKey,
       bossDefeated: this.bossDefeated,
+      trapAhead: this.hasTrapAhead(),
     };
   }
 

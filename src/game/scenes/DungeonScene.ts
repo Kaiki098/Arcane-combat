@@ -9,15 +9,24 @@ import { DUNGEON_CONFIG, DungeonSystem, isFinalFloor } from '../../systems/Dunge
 import type { EventBus } from '../../systems/EventBus';
 import type { GameState } from '../../systems/GameState';
 import type { GrimoireStore } from '../../systems/GrimoireStore';
+import {
+  POI_CONFIG,
+  buildSecretCacheOffer,
+  buildShrineOffer,
+  getTrapDamage,
+  rollChestReward,
+} from '../../systems/PoiSystem';
 import type { ProfileStore } from '../../systems/ProfileStore';
 import type { ProgressionSystem, RewardCard } from '../../systems/ProgressionSystem';
 import { findRecipe } from '../../systems/RecipeBook';
+import { RunStatsTracker } from '../../systems/RunStatsTracker';
 import { SealSystem } from '../../systems/SealSystem';
 import type { SealEvent } from '../../systems/SealSystem';
 import { evaluateTempo } from '../../systems/TempoSystem';
 import type { TempoResult } from '../../systems/TempoSystem';
 import type {
   ExploreAction,
+  FinishedRunOutcome,
   SpellElement,
   SpellRecipe,
   TempoInfo,
@@ -29,6 +38,7 @@ import { BiomeRenderer } from '../renderers/BiomeRenderer';
 
 const STATE_EMIT_INTERVAL_MS = 100;
 const AMBIENT_RENDER_INTERVAL_MS = 120;
+const TRAP_DISARM_GESTURE_COOLDOWN_MS = 600;
 
 export class DungeonScene extends Phaser.Scene {
   private eventBus!: EventBus;
@@ -40,6 +50,8 @@ export class DungeonScene extends Phaser.Scene {
   private readonly sealSystem = new SealSystem();
   private readonly dungeonSystem = new DungeonSystem();
   private readonly dungeonMap = new DungeonMapSystem();
+  private readonly runStats = new RunStatsTracker();
+  private runStartTotalXp = 0;
 
   private biomeRenderer!: BiomeRenderer;
   private staffContainer!: Phaser.GameObjects.Container;
@@ -56,10 +68,12 @@ export class DungeonScene extends Phaser.Scene {
   private currentFloor = 1;
   private inBossEncounter = false;
   private isStepping = false;
+  private pendingRewardSource: 'combat' | 'poi' = 'combat';
 
   private lastSealStateKey = '';
   private lastStateEmitMs = -Infinity;
   private lastAmbientRenderMs = -Infinity;
+  private lastDisarmGestureMs = -Infinity;
 
   constructor() {
     super({ key: 'DungeonScene' });
@@ -77,6 +91,8 @@ export class DungeonScene extends Phaser.Scene {
     this.progression.reset();
     this.sealSystem.reset();
     this.dungeonSystem.reset();
+    this.runStartTotalXp = this.profile.getLevelInfo().totalXp;
+    this.runStats.reset(Date.now());
     this.gameState.setUnlockedSeals(this.progression.getUnlockedSeals());
     this.profile.recordRunStart();
     this.eventBus.emit('profile:changed', undefined);
@@ -87,9 +103,11 @@ export class DungeonScene extends Phaser.Scene {
     this.currentFloor = 1;
     this.inBossEncounter = false;
     this.isStepping = false;
+    this.pendingRewardSource = 'combat';
     this.lastSealStateKey = '';
     this.lastStateEmitMs = -Infinity;
     this.lastAmbientRenderMs = -Infinity;
+    this.lastDisarmGestureMs = -Infinity;
 
     this.biomeRenderer = new BiomeRenderer(this);
     this.createFirstPersonStaff();
@@ -151,6 +169,18 @@ export class DungeonScene extends Phaser.Scene {
       this.scene.restart();
     });
 
+    const unsubAbandon = this.eventBus.on('game:abandon', () => {
+      this.abandonRun();
+    });
+
+    const unsubPaused = this.eventBus.on('game:paused', (paused: boolean) => {
+      if (paused) {
+        this.runStats.pause(Date.now());
+      } else {
+        this.runStats.resume(Date.now());
+      }
+    });
+
     this.setupExplorationKeyboard();
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -161,6 +191,8 @@ export class DungeonScene extends Phaser.Scene {
       unsubReward();
       unsubExit();
       unsubRestart();
+      unsubAbandon();
+      unsubPaused();
     });
 
     this.enterFloor(1);
@@ -186,6 +218,21 @@ export class DungeonScene extends Phaser.Scene {
     }
 
     if (state.turnPhase === 'reward') {
+      if (dirty) this.emitState();
+      return;
+    }
+
+    if (state.turnPhase === 'exploring') {
+      if (
+        !this.isStepping &&
+        gesture === 'closed_fist' &&
+        this.dungeonMap.hasTrapAhead() &&
+        time - this.lastDisarmGestureMs >= TRAP_DISARM_GESTURE_COOLDOWN_MS
+      ) {
+        this.lastDisarmGestureMs = time;
+        this.handleExploreAction('disarm');
+        return;
+      }
       if (dirty) this.emitState();
       return;
     }
@@ -319,6 +366,7 @@ export class DungeonScene extends Phaser.Scene {
     });
 
     if (discovered) {
+      this.runStats.recordRecipeDiscovered();
       this.profile.recordRecipeDiscovered(this.grimoire.getDiscoveredCount());
       this.eventBus.emit('grimoire:changed', undefined);
       this.eventBus.emit('profile:changed', undefined);
@@ -335,7 +383,14 @@ export class DungeonScene extends Phaser.Scene {
       ease: 'Quad.easeOut',
     });
 
-    this.dealRecipeDamage(recipe, tempo, living);
+    const { totalDamage, highestSingleHit } = this.dealRecipeDamage(recipe, tempo, living);
+    this.runStats.recordSpellCast({
+      recipe,
+      totalDamage,
+      highestSingleHit,
+      elapsedMs,
+      isFastCast: tempo.tierId === 'blitz' || tempo.tierId === 'swift',
+    });
     this.afterCast();
   }
 
@@ -361,7 +416,7 @@ export class DungeonScene extends Phaser.Scene {
     recipe: SpellRecipe,
     tempo: TempoResult,
     living: DungeonEnemy[],
-  ): void {
+  ): { totalDamage: number; highestSingleHit: number } {
     const targets = recipe.target === 'all' ? living : [living[0]];
     const spellColor = SEAL_DEFINITIONS[recipe.element].colorHex;
     const mastery = this.progression.getMasteryMultiplier(recipe.id);
@@ -370,6 +425,10 @@ export class DungeonScene extends Phaser.Scene {
         ? this.progression.getSwiftCastBonus()
         : 0;
     const effectiveTempoMultiplier = tempo.multiplier + swiftBonus;
+    const combatBuffMultiplier = 1 + this.gameState.getSnapshot().nextCombatDamageBonus;
+
+    let totalDamage = 0;
+    let highestSingleHit = 0;
 
     for (const target of targets) {
       this.fireFirstPersonBeam(target.x, target.y, spellColor);
@@ -378,7 +437,13 @@ export class DungeonScene extends Phaser.Scene {
         tempoMultiplier: effectiveTempoMultiplier,
         masteryMultiplier: mastery,
         targetIsSlowed: target.isSlowed(),
+        bonusMultiplier: combatBuffMultiplier,
       });
+
+      totalDamage += dmg.finalDamage;
+      if (dmg.finalDamage > highestSingleHit) {
+        highestSingleHit = dmg.finalDamage;
+      }
 
       if (dmg.statusEffect) {
         target.applyStatusEffect(dmg.statusEffect);
@@ -399,6 +464,8 @@ export class DungeonScene extends Phaser.Scene {
         this.gameState.addScore(target.archetype.scoreValue, 1);
       }
     }
+
+    return { totalDamage, highestSingleHit };
   }
 
   private afterCast(): void {
@@ -473,6 +540,8 @@ export class DungeonScene extends Phaser.Scene {
     bind('RIGHT', 'turn_right');
     bind('Q', 'strafe_left');
     bind('E', 'strafe_right');
+    bind('F', 'disarm');
+    bind('SPACE', 'disarm');
   }
 
   private handleExploreAction(action: ExploreAction): void {
@@ -499,12 +568,21 @@ export class DungeonScene extends Phaser.Scene {
       case 'strafe_right':
         result = this.dungeonMap.strafeRight(this.dungeonSystem);
         break;
+      case 'disarm':
+        result = this.dungeonMap.disarmTrapAhead();
+        break;
     }
 
     this.gameState.setMinimap(this.dungeonMap.getMinimapSnapshot());
     this.emitState();
 
+    if (result.outcome === 'trap_disarmed') {
+      this.handleTrapDisarmed();
+      return;
+    }
+
     if (result.outcome === 'blocked') {
+      if (action === 'disarm') return;
       this.cameras.main.shake(90, 0.004);
       this.showToast('Caminho bloqueado', '#94a3b8');
       return;
@@ -526,16 +604,14 @@ export class DungeonScene extends Phaser.Scene {
       this.cameras.main.shake(100, 0.004);
     }
 
-    // Passo válido (moved, shrine, chest, key, door_unlocked, secret_revealed, secret_cache, exit, encounter ou boss)
+    // Passo válido (moved, shrine, chest, key, door_unlocked, secret_revealed, secret_cache, trap_triggered, exit, encounter ou boss)
     this.playStepTransition(() => {
       if (result.outcome === 'shrine') {
-        this.gameState.healFraction(0.2);
-        this.showToast('Altar Arcano: +20% Vida!', '#4ade80');
-        this.emitState();
+        this.openShrineOffer();
       } else if (result.outcome === 'chest') {
-        this.gameState.addScore(150, 0);
-        this.showToast('Baú Arcano: +150 pts!', '#ffd54f');
-        this.emitState();
+        this.openChestReward();
+      } else if (result.outcome === 'trap_triggered') {
+        this.handleTrapTriggered();
       } else if (result.outcome === 'key_collected') {
         this.showRoomBanner('CHAVE ARCANA OBTIDA!\nO Portão do Guardião pode ser aberto');
         this.emitState();
@@ -546,7 +622,7 @@ export class DungeonScene extends Phaser.Scene {
         this.showToast('Passagem secreta descoberta!', '#68f2b8');
         this.emitState();
       } else if (result.outcome === 'secret_cache') {
-        this.claimSecretCacheReward();
+        this.openSecretCacheOffer();
       } else if (result.outcome === 'floor_exit') {
         if (isFinalFloor(this.currentFloor)) {
           this.completeRunVictory();
@@ -562,36 +638,111 @@ export class DungeonScene extends Phaser.Scene {
     });
   }
 
-  private claimSecretCacheReward(): void {
-    this.gameState.addScore(250, 0);
-    const unlocked = this.progression.getUnlockedSeals();
-    const entries = this.grimoire.listEntries();
-    const hintableUnlocked = entries.filter(
-      (entry) =>
-        !entry.discovered &&
-        entry.sealCount >= 2 &&
-        entry.revealedSeals.length < entry.sealCount - 1 &&
-        entry.recipe.seals.every((s) => unlocked.has(s)),
-    );
-    const hintableAny =
-      hintableUnlocked.length > 0
-        ? hintableUnlocked
-        : entries.filter(
-            (entry) =>
-              !entry.discovered &&
-              entry.sealCount >= 2 &&
-              entry.revealedSeals.length < entry.sealCount - 1,
-          );
+  private openChestReward(): void {
+    const snap = this.gameState.getSnapshot();
+    const reward = rollChestReward({
+      hp: snap.hp,
+      maxHp: snap.maxHp,
+      grimoire: this.grimoire,
+      progression: this.progression,
+    });
 
-    if (hintableAny.length > 0) {
-      const picked = hintableAny[Math.floor(Math.random() * hintableAny.length)];
-      this.grimoire.revealHint(picked.recipe.id);
-      this.eventBus.emit('grimoire:changed', undefined);
-      this.showRoomBanner('TESOURO SECRETO!\n+1 Dica no Grimório • +250 pts');
-    } else {
-      this.gameState.healFraction(0.25);
-      this.showRoomBanner('TESOURO SECRETO!\n+25% Vida • +250 pts');
+    this.gameState.addScore(reward.scoreDelta, 0);
+    if (reward.shieldDelta > 0) this.gameState.addShield(reward.shieldDelta);
+    if (reward.nextCombatBonusDelta > 0) {
+      this.gameState.addNextCombatDamageBonus(reward.nextCombatBonusDelta);
     }
+    if (reward.healFraction > 0) this.gameState.healFraction(reward.healFraction);
+    if (reward.hintRecipeId) {
+      this.grimoire.revealHint(reward.hintRecipeId);
+      this.eventBus.emit('grimoire:changed', undefined);
+    }
+
+    this.spawnHitParticles(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 40, 0xf8cd72, 16);
+    this.showRoomBanner(reward.bannerText);
+    this.emitState();
+  }
+
+  private openShrineOffer(): void {
+    const snap = this.gameState.getSnapshot();
+    const cards = buildShrineOffer({
+      hp: snap.hp,
+      maxHp: snap.maxHp,
+      grimoire: this.grimoire,
+      progression: this.progression,
+    });
+
+    this.pendingRewardSource = 'poi';
+    this.setPhase('reward');
+    const current = this.latestVision;
+    const initialGesture: RecognizedGesture =
+      current?.handDetected ? current.stableGesture : 'none';
+
+    this.eventBus.emit('reward:offer', {
+      mode: 'shrine',
+      cards,
+      floor: this.currentFloor,
+      roomNumber: snap.roomNumber,
+      totalRoomsInFloor: DUNGEON_CONFIG.ROOMS_PER_FLOOR,
+      isBossRoom: false,
+      initialGesture,
+    });
+  }
+
+  private openSecretCacheOffer(): void {
+    const snap = this.gameState.getSnapshot();
+    this.gameState.addScore(POI_CONFIG.SECRET_CACHE_SCORE, 0);
+    const cards = buildSecretCacheOffer({
+      hp: snap.hp,
+      maxHp: snap.maxHp,
+      grimoire: this.grimoire,
+      progression: this.progression,
+    });
+
+    this.pendingRewardSource = 'poi';
+    this.setPhase('reward');
+    const current = this.latestVision;
+    const initialGesture: RecognizedGesture =
+      current?.handDetected ? current.stableGesture : 'none';
+
+    this.eventBus.emit('reward:offer', {
+      mode: 'secret_cache',
+      cards,
+      floor: this.currentFloor,
+      roomNumber: snap.roomNumber,
+      totalRoomsInFloor: DUNGEON_CONFIG.ROOMS_PER_FLOOR,
+      isBossRoom: false,
+      initialGesture,
+    });
+  }
+
+  private handleTrapTriggered(): void {
+    const rawDamage = getTrapDamage(this.currentFloor);
+    const { shieldAbsorbed, hpLost } = this.gameState.applyNonLethalDamage(rawDamage, false);
+    this.runStats.recordDamageTaken(hpLost);
+    this.cameras.main.shake(150, 0.008);
+    this.damageFlash.setAlpha(0.32);
+    this.tweens.add({
+      targets: this.damageFlash,
+      alpha: 0,
+      duration: 240,
+    });
+
+    if (hpLost === 0 && shieldAbsorbed > 0) {
+      this.showToast(`Armadilha Rúnica absorvida pelo Escudo (-${shieldAbsorbed} Escudo)`, '#5de2e7');
+    } else if (shieldAbsorbed > 0) {
+      this.showToast(`Armadilha Rúnica! -${shieldAbsorbed} Escudo · -${hpLost} HP`, '#f87171');
+    } else {
+      this.showToast(`Armadilha Rúnica disparou! -${hpLost} HP`, '#f87171');
+    }
+    this.emitState();
+  }
+
+  private handleTrapDisarmed(): void {
+    this.gameState.addScore(POI_CONFIG.TRAP_DISARM_SCORE, 0);
+    this.spawnHitParticles(GAME_WIDTH / 2, GAME_HEIGHT * 0.62, 0x5de2e7, 18);
+    this.renderExplorationView(0, 0, this.time.now);
+    this.showToast(`Runa dissipada com sucesso! +${POI_CONFIG.TRAP_DISARM_SCORE} pts`, '#68f2b8');
     this.emitState();
   }
 
@@ -671,6 +822,7 @@ export class DungeonScene extends Phaser.Scene {
 
   private onRoomCleared(): void {
     const roomNumber = this.gameState.getSnapshot().roomNumber;
+    this.gameState.clearNextCombatDamageBonus();
     this.profile.recordRoomCleared(roomNumber, this.currentFloor);
     this.eventBus.emit('profile:changed', undefined);
 
@@ -685,6 +837,7 @@ export class DungeonScene extends Phaser.Scene {
       return;
     }
 
+    this.pendingRewardSource = 'combat';
     this.setPhase('reward');
     const offer = this.progression.onRoomCleared(this.grimoire);
     const current = this.latestVision;
@@ -707,16 +860,45 @@ export class DungeonScene extends Phaser.Scene {
   }
 
   private completeRunVictory(): void {
+    if (this.gameState.getSnapshot().isGameOver) return;
     this.gameState.markVictory();
     this.profile.recordVictory(DUNGEON_CONFIG.TOTAL_FLOORS);
     this.eventBus.emit('profile:changed', undefined);
+    this.finishRun('victory');
+  }
+
+  private abandonRun(): void {
+    if (this.gameState.getSnapshot().isGameOver) return;
+    this.gameState.markAbandoned();
+    this.finishRun('abandoned');
+  }
+
+  private finishRun(outcome: FinishedRunOutcome): void {
     const snap = this.gameState.getSnapshot();
+    const xpEarned = Math.max(0, this.profile.getLevelInfo().totalXp - this.runStartTotalXp);
+    const biomeName = BIOME_THEMES[getBiomeForFloor(snap.floor)].name;
+    const summary = this.runStats.buildSummary({
+      outcome,
+      score: snap.score,
+      enemiesDefeated: snap.enemiesDefeated,
+      xpEarned,
+      floor: snap.floor,
+      totalFloors: snap.totalFloors,
+      roomNumber: snap.roomNumber,
+      totalRoomsInFloor: snap.totalRoomsInFloor,
+      biomeName,
+      nowMs: Date.now(),
+    });
+
     this.emitState();
-    this.eventBus.emit('game:over', snap);
-    this.scene.start('GameOverScene', snap);
+    this.eventBus.emit('game:over', summary);
+    this.scene.start('GameOverScene');
   }
 
   private handleRewardChosen(card: RewardCard): void {
+    const source = this.pendingRewardSource;
+    this.pendingRewardSource = 'combat';
+
     const effect = this.progression.applyReward(card, this.grimoire);
 
     if (card.kind === 'unlock_seal' && card.element) {
@@ -724,18 +906,41 @@ export class DungeonScene extends Phaser.Scene {
       this.eventBus.emit('profile:changed', undefined);
     }
 
+    if (effect.hpCost > 0) {
+      const pactHit = this.gameState.applyNonLethalDamage(effect.hpCost, true);
+      this.runStats.recordDamageTaken(pactHit.hpLost);
+      this.damageFlash.setAlpha(0.24);
+      this.tweens.add({ targets: this.damageFlash, alpha: 0, duration: 220 });
+    }
     if (effect.maxHpDelta > 0) this.gameState.increaseMaxHp(effect.maxHpDelta);
     if (effect.healHp > 0) this.gameState.heal(effect.healHp);
     if (effect.healFraction > 0) this.gameState.healFraction(effect.healFraction);
     if (effect.maxChargesDelta > 0) this.gameState.increaseMaxCharges(effect.maxChargesDelta);
+    if (effect.shieldDelta > 0) this.gameState.addShield(effect.shieldDelta);
+    if (effect.nextCombatBonusDelta > 0) {
+      this.gameState.addNextCombatDamageBonus(effect.nextCombatBonusDelta);
+    }
+    if (effect.scoreDelta > 0) this.gameState.addScore(effect.scoreDelta, 0);
 
     this.gameState.setUnlockedSeals(this.progression.getUnlockedSeals());
 
-    if (card.kind === 'hint_scroll' || card.kind === 'mastery') {
+    if (
+      card.kind === 'hint_scroll' ||
+      card.kind === 'mastery' ||
+      (card.kind === 'arcane_gift' && Boolean(card.recipeId))
+    ) {
       this.eventBus.emit('grimoire:changed', undefined);
     }
 
     this.time.delayedCall(0, () => {
+      if (source === 'poi') {
+        this.gameState.setMinimap(this.dungeonMap.getMinimapSnapshot());
+        this.setPhase('exploring');
+        this.renderExplorationView(0, 0);
+        this.showRoomBanner(effect.message);
+        return;
+      }
+
       const defeatedBoss = this.inBossEncounter;
       this.inBossEncounter = false;
       this.dungeonMap.markCurrentCellCleared();
@@ -805,13 +1010,14 @@ export class DungeonScene extends Phaser.Scene {
             duration: 220,
           });
 
+          const hpBefore = this.gameState.getSnapshot().hp;
           const isGameOver = this.gameState.applyPlayerDamage(dmg);
+          const hpLost = Math.max(0, hpBefore - this.gameState.getSnapshot().hp);
+          this.runStats.recordDamageTaken(hpLost);
           this.emitState();
 
           if (isGameOver) {
-            const snap = this.gameState.getSnapshot();
-            this.eventBus.emit('game:over', snap);
-            this.scene.start('GameOverScene', snap);
+            this.finishRun('defeat');
           }
         },
         () => {

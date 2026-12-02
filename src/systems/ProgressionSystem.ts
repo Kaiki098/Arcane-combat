@@ -12,7 +12,8 @@ export type RewardKind =
   | 'mastery'
   | 'recovery'
   | 'arcane_barrier'
-  | 'swift_casting';
+  | 'swift_casting'
+  | 'arcane_gift';
 
 export type RewardAccent = 'fire' | 'ice' | 'lightning' | 'green' | 'gold';
 
@@ -29,6 +30,16 @@ export interface RewardCard {
   previewText?: string;
   summaryText?: string;
   accent?: RewardAccent;
+  /** Custo em HP (não letal, usado em pactos de Altar) */
+  hpCost?: number;
+  /** Sobrescreve a fração de cura padrão em cartas de recuperação */
+  healFractionOverride?: number;
+  /** Escudo Arcano concedido ao escolher esta carta */
+  shieldDelta?: number;
+  /** Bônus aditivo de dano no próximo combate (ex.: 0.25 = +25%) */
+  nextCombatBonusDelta?: number;
+  /** Pontuação extra concedida pela escolha */
+  scoreDelta?: number;
 }
 
 export interface RewardOffer {
@@ -43,6 +54,10 @@ export interface RewardEffect {
   healFraction: number;
   maxHpDelta: number;
   maxChargesDelta: number;
+  hpCost: number;
+  shieldDelta: number;
+  nextCombatBonusDelta: number;
+  scoreDelta: number;
   message: string;
 }
 
@@ -59,7 +74,17 @@ export const PROGRESSION_CONFIG = {
 } as const;
 
 function emptyEffect(message: string): RewardEffect {
-  return { healHp: 0, healFraction: 0, maxHpDelta: 0, maxChargesDelta: 0, message };
+  return {
+    healHp: 0,
+    healFraction: 0,
+    maxHpDelta: 0,
+    maxChargesDelta: 0,
+    hpCost: 0,
+    shieldDelta: 0,
+    nextCombatBonusDelta: 0,
+    scoreDelta: 0,
+    message,
+  };
 }
 
 /** Progressão da partida atual: selos liberados, melhorias e ofertas de recompensa. */
@@ -118,12 +143,27 @@ export class ProgressionSystem {
   }
 
   public applyReward(card: RewardCard, grimoire: GrimoireStore): RewardEffect {
+    const base = this.applyRewardCore(card, grimoire);
+    return {
+      ...base,
+      hpCost: base.hpCost + (card.hpCost ?? 0),
+      shieldDelta: base.shieldDelta + (card.shieldDelta ?? 0),
+      nextCombatBonusDelta: base.nextCombatBonusDelta + (card.nextCombatBonusDelta ?? 0),
+      scoreDelta: base.scoreDelta + (card.scoreDelta ?? 0),
+    };
+  }
+
+  private applyRewardCore(card: RewardCard, grimoire: GrimoireStore): RewardEffect {
     switch (card.kind) {
       case 'unlock_seal': {
         if (card.element) this.unlocked.add(card.element);
         return emptyEffect(card.title);
       }
       case 'hint_scroll': {
+        if (card.recipeId) grimoire.revealHint(card.recipeId);
+        return emptyEffect(card.title);
+      }
+      case 'arcane_gift': {
         if (card.recipeId) grimoire.revealHint(card.recipeId);
         return emptyEffect(card.title);
       }
@@ -149,7 +189,7 @@ export class ProgressionSystem {
       case 'recovery': {
         return {
           ...emptyEffect(card.title),
-          healFraction: PROGRESSION_CONFIG.RECOVERY_FRACTION,
+          healFraction: card.healFractionOverride ?? PROGRESSION_CONFIG.RECOVERY_FRACTION,
         };
       }
       case 'arcane_barrier': {

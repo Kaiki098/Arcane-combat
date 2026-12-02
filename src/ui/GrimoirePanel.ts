@@ -102,7 +102,10 @@ export class GrimoirePanel {
 
   private readonly handleClose = (): void => {
     this.hide();
-    if (!document.body.classList.contains('in-combat')) {
+    if (
+      !document.body.classList.contains('in-combat') &&
+      !document.body.classList.contains('in-run-summary')
+    ) {
       this.onClosedCallback?.();
     }
   };
@@ -112,6 +115,8 @@ export class GrimoirePanel {
     if (event.key === 'g' || event.key === 'G') {
       this.handleToggle();
     } else if (event.key === 'Escape' && this.isVisible()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
       this.handleClose();
     }
   };

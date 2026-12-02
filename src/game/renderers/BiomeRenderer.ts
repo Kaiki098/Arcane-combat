@@ -873,7 +873,8 @@ export class BiomeRenderer {
       slice.cellType !== 'chest' &&
       slice.cellType !== 'key' &&
       slice.cellType !== 'exit' &&
-      slice.cellType !== 'secret_cache'
+      slice.cellType !== 'secret_cache' &&
+      slice.cellType !== 'trap'
     ) {
       return;
     }
@@ -882,10 +883,12 @@ export class BiomeRenderer {
     const cy = Math.round(f1.b - 6);
     const scale = 1 / (depth + 0.25);
 
-    const sw = Math.round(76 * scale);
-    const sh = Math.round(12 * scale);
-    g.fillStyle(0x0b0716, 0.68);
-    g.fillRect(cx - sw / 2, cy - sh / 2, sw, sh);
+    if (slice.cellType !== 'trap') {
+      const sw = Math.round(76 * scale);
+      const sh = Math.round(12 * scale);
+      g.fillStyle(0x0b0716, 0.68);
+      g.fillRect(cx - sw / 2, cy - sh / 2, sw, sh);
+    }
 
     if (slice.cellType === 'encounter' || slice.cellType === 'boss') {
       const isBoss = slice.cellType === 'boss';
@@ -920,7 +923,7 @@ export class BiomeRenderer {
       g.fillRect(cx - w / 2, cy - h, w, h);
       g.lineStyle(2, isSecret ? 0x68f2b8 : 0xfbbf24, 1);
       g.strokeRect(cx - w / 2, cy - h, w, h);
-      g.fillStyle(isSecret ? 0xfef08a : 0xfef08a, 1);
+      g.fillStyle(0xfef08a, 1);
       g.fillRect(cx - 4, cy - h * 0.55, 8, 6);
     } else if (slice.cellType === 'key') {
       const bob = Math.sin(timeMs * 0.0055) * 6 * scale;
@@ -966,6 +969,36 @@ export class BiomeRenderer {
       // Núcleo pulsante
       g.fillStyle(0xfef08a, pulse);
       g.fillCircle(cx, cy - ph * 0.5, Math.max(4, Math.round(12 * scale)));
+    } else if (slice.cellType === 'trap') {
+      // Placa rúnica no piso com losango carmesim pulsante e faíscas
+      const pulse = 0.65 + 0.35 * Math.sin(timeMs * 0.008);
+      const tw = Math.round(92 * scale);
+      const th = Math.round(24 * scale);
+      const plateY = cy + Math.round(4 * scale);
+
+      g.fillStyle(0x2a0f22, 0.95);
+      this.fillQuad(
+        g,
+        cx - tw * 0.42,
+        plateY - th,
+        cx + tw * 0.42,
+        plateY - th,
+        cx + tw * 0.56,
+        plateY + th * 0.35,
+        cx - tw * 0.56,
+        plateY + th * 0.35,
+      );
+      g.lineStyle(Math.max(2, Math.round(3 * scale)), 0xf43f5e, pulse);
+      g.strokeRect(cx - tw * 0.42, plateY - th * 0.82, tw * 0.84, th * 0.95);
+      // Runa em X brilhando no centro
+      g.lineStyle(Math.max(2, Math.round(2.5 * scale)), 0xff7c57, pulse);
+      g.lineBetween(cx - tw * 0.24, plateY - th * 0.62, cx + tw * 0.24, plateY - th * 0.08);
+      g.lineBetween(cx + tw * 0.24, plateY - th * 0.62, cx - tw * 0.24, plateY - th * 0.08);
+      // Faíscas verticais sutis indicando perigo
+      const sparkLift = ((timeMs * 0.03) % 18) * scale;
+      g.fillStyle(0xfef08a, pulse * 0.9);
+      g.fillRect(cx - Math.round(14 * scale), plateY - th - sparkLift, Math.max(2, Math.round(4 * scale)), Math.max(2, Math.round(4 * scale)));
+      g.fillRect(cx + Math.round(12 * scale), plateY - th - sparkLift * 0.7, Math.max(2, Math.round(4 * scale)), Math.max(2, Math.round(4 * scale)));
     }
   }
 

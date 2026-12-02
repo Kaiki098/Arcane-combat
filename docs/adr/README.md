@@ -19,6 +19,8 @@ Este diretório armazena todas as decisões arquiteturais relevantes do projeto 
 | [0011](./0011-cenarios-25d-biomas-torre-do-desatino.md) | Cenários 2.5D pixel-art em 3 camadas (Biomas da Torre do Desatino) | Aceito |
 | [0012](./0012-topologia-rotas-portao-segredos-portal.md) | Topologia 11×11 com rotas ramificadas, portão rúnico, segredos e portal | Aceito |
 | [0013](./0013-arco-tres-andares-dois-combates-vitoria.md) | Arco fechado de 3 andares, 2 combates por andar e condição de vitória | Aceito |
+| [0014](./0014-pois-interativos-escudo-e-armadilhas-runicas.md) | POIs interativos, Escudo Arcano, Sobrecarga e Armadilhas Rúnicas | Aceito |
+| [0015](./0015-tela-finalizacao-masmorra-e-telemetria-run.md) | Tela de finalização da masmorra (HTML/CSS) e telemetria de run | Aceito |
 
 ---
 

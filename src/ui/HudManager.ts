@@ -16,6 +16,7 @@ export class HudManager {
   private readonly unsubscribers: Array<() => void> = [];
   private hpFillEl!: HTMLDivElement;
   private hpTextEl!: HTMLDivElement;
+  private buffsRowEl!: HTMLDivElement;
   private scoreEl!: HTMLDivElement;
   private locationEl!: HTMLDivElement;
   private chargesEl!: HTMLDivElement;
@@ -27,6 +28,7 @@ export class HudManager {
   private minimapCanvasEl!: HTMLCanvasElement;
   private floorKeyEl!: HTMLDivElement;
   private exploreControlsEl!: HTMLDivElement;
+  private disarmBtnEl!: HTMLButtonElement;
   private readonly sealSlots = new Map<SpellElement, HTMLDivElement>();
 
   constructor(
@@ -57,13 +59,16 @@ export class HudManager {
           <div class="hp-bar-wrap">
             <div id="hud-hp-fill" class="hp-bar-fill" style="width: 100%"></div>
           </div>
-          <div id="hud-hp-text" class="hp-text">100 / 100</div>
+          <div class="hp-meta-row">
+            <div id="hud-hp-text" class="hp-text">100 / 100</div>
+            <div id="hud-buffs-row" class="hud-buffs-row"></div>
+          </div>
         </div>
 
         <div class="hud-card hud-stats">
           <div>
             <div class="hud-title">Masmorra</div>
-            <div id="hud-location" class="stat-value">ANDAR 1 · SALA 1/4</div>
+            <div id="hud-location" class="stat-value">ANDAR 1/3 · ESTUFA</div>
           </div>
           <div>
             <div class="hud-title">Lançamentos</div>
@@ -87,6 +92,7 @@ export class HudManager {
           <div class="map-legend-item"><span class="legend-dot boss"></span><span>Guardião</span></div>
           <div class="map-legend-item"><span class="legend-dot portal"></span><span>Portal</span></div>
           <div class="map-legend-item"><span class="legend-dot item"></span><span>Itens / Altar</span></div>
+          <div class="map-legend-item"><span class="legend-dot trap"></span><span>Armadilha</span></div>
         </div>
       </aside>
 
@@ -95,6 +101,7 @@ export class HudManager {
       </div>
 
       <div id="hud-explore-controls" class="explore-controls hidden">
+        <button type="button" id="btn-disarm-trap" class="explore-btn explore-disarm-btn hidden" data-explore="disarm" title="Dissipar Armadilha (F / Espaço / ✊ Punho)">✦ Dissipar (F / ✊)</button>
         <button type="button" class="explore-btn" data-explore="turn_left" title="Girar à esquerda (A / ←)">↺</button>
         <button type="button" class="explore-btn" data-explore="forward" title="Avançar (W / ↑)">↑</button>
         <button type="button" class="explore-btn" data-explore="turn_right" title="Girar à direita (D / →)">↻</button>
@@ -112,7 +119,7 @@ export class HudManager {
               <div id="hud-sequence" class="craft-sequence"></div>
               <div class="craft-copy">
                 <div id="hud-last-cast" class="last-cast">Use W/A/S/D ou Setas para explorar.</div>
-                <div class="craft-subhint">Exploração: WASD / Setas · Combate: Selos + Mão aberta</div>
+                <div class="craft-subhint">Exploração: WASD / F ou ✊ dissipa armadilha · Combate: Selos + Mão aberta</div>
                 <div class="tempo-track"><div id="hud-tempo-fill" class="tempo-fill"></div></div>
               </div>
             </div>
@@ -124,6 +131,7 @@ export class HudManager {
 
     this.hpFillEl = this.root.querySelector('#hud-hp-fill') as HTMLDivElement;
     this.hpTextEl = this.root.querySelector('#hud-hp-text') as HTMLDivElement;
+    this.buffsRowEl = this.root.querySelector('#hud-buffs-row') as HTMLDivElement;
     this.scoreEl = this.root.querySelector('#hud-score') as HTMLDivElement;
     this.locationEl = this.root.querySelector('#hud-location') as HTMLDivElement;
     this.chargesEl = this.root.querySelector('#hud-charges') as HTMLDivElement;
@@ -135,6 +143,7 @@ export class HudManager {
     this.minimapCanvasEl = this.root.querySelector('#hud-minimap') as HTMLCanvasElement;
     this.floorKeyEl = this.root.querySelector('#hud-floor-key') as HTMLDivElement;
     this.exploreControlsEl = this.root.querySelector('#hud-explore-controls') as HTMLDivElement;
+    this.disarmBtnEl = this.root.querySelector('#btn-disarm-trap') as HTMLButtonElement;
 
     this.exploreControlsEl.querySelectorAll<HTMLButtonElement>('[data-explore]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -157,6 +166,7 @@ export class HudManager {
         this.root.classList.remove('hidden');
       }),
       this.eventBus.on('game:restart', () => {
+        document.body.classList.remove('in-sanctuary', 'in-run-summary');
         document.body.classList.add('in-combat');
         this.root.classList.remove('hidden');
       }),
@@ -180,11 +190,25 @@ export class HudManager {
     const pct = Math.max(0, Math.min(100, (state.hp / state.maxHp) * 100));
     this.hpFillEl.style.width = `${pct}%`;
     this.hpTextEl.textContent = `${state.hp} / ${state.maxHp}`;
+
+    const buffPills: string[] = [];
+    if (state.shield > 0) {
+      buffPills.push(`<span class="buff-pill shield">Escudo +${state.shield}</span>`);
+    }
+    if (state.nextCombatDamageBonus > 0) {
+      buffPills.push(
+        `<span class="buff-pill empower">+${Math.round(state.nextCombatDamageBonus * 100)}% Dano</span>`,
+      );
+    }
+    this.buffsRowEl.innerHTML = buffPills.join('');
+
     this.scoreEl.textContent = String(state.score);
     const biomeShort = BIOME_THEMES[getBiomeForFloor(state.floor)].shortName;
-    this.exploreControlsEl.classList.toggle('hidden', state.turnPhase !== 'exploring');
+    const isExploring = state.turnPhase === 'exploring';
+    this.exploreControlsEl.classList.toggle('hidden', !isExploring);
+    this.disarmBtnEl.classList.toggle('hidden', !(isExploring && Boolean(state.minimap?.trapAhead)));
     this.locationEl.textContent =
-      state.turnPhase === 'exploring'
+      isExploring
         ? `ANDAR ${state.floor}/${state.totalFloors} · ${biomeShort}`
         : `ANDAR ${state.floor}/${state.totalFloors} · ${biomeShort} (${state.roomNumber}/${state.totalRoomsInFloor})`;
 
@@ -372,6 +396,15 @@ export class HudManager {
           ctx.fillRect(cx + 3, cy + 3, cellSize - 6, cellSize - 6);
           ctx.fillStyle = '#fde047';
           ctx.fillRect(midX - 1.5, midY - 1.5, 3, 3);
+        } else if (cell === 'trap') {
+          ctx.strokeStyle = '#f43f5e';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(cx + 3, cy + 3);
+          ctx.lineTo(cx + cellSize - 3, cy + cellSize - 3);
+          ctx.moveTo(cx + cellSize - 3, cy + 3);
+          ctx.lineTo(cx + 3, cy + cellSize - 3);
+          ctx.stroke();
         }
       }
     }

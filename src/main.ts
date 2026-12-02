@@ -12,6 +12,7 @@ import { GrimoirePanel } from './ui/GrimoirePanel';
 import { HudManager } from './ui/HudManager';
 import { PauseMenuPanel } from './ui/PauseMenuPanel';
 import { ProgressionScreen } from './ui/ProgressionScreen';
+import { RunSummaryScreen } from './ui/RunSummaryScreen';
 import { SanctuaryNav } from './ui/SanctuaryNav';
 import { StartScreen } from './ui/StartScreen';
 import { WebcamPanel } from './ui/WebcamPanel';
@@ -52,7 +53,8 @@ function bootstrap(): void {
   const calibrationScreen = new CalibrationScreen(visionService, eventBus);
   const progressionScreen = new ProgressionScreen(profile, grimoire, eventBus);
   const evolutionOverlay = new EvolutionOverlay(eventBus);
-  const pauseMenu = new PauseMenuPanel(visionService, eventBus, startScreen);
+  const runSummaryScreen = new RunSummaryScreen(eventBus);
+  const pauseMenu = new PauseMenuPanel(visionService, eventBus);
 
   const sanctuaryNav = new SanctuaryNav(profile, eventBus, {
     onOpenHome: () => {
@@ -88,6 +90,9 @@ function bootstrap(): void {
   pauseMenu.setOnOpenCalibration(() => {
     calibrationScreen.show();
   });
+  runSummaryScreen.setOnOpenGrimoire(() => {
+    grimoirePanel.show();
+  });
 
   const phaserGame = createPhaserGame({
     parent: gameContainer,
@@ -105,6 +110,7 @@ function bootstrap(): void {
     calibrationScreen.dispose();
     progressionScreen.dispose();
     evolutionOverlay.dispose();
+    runSummaryScreen.dispose();
     pauseMenu.dispose();
     startScreen.dispose();
     hudManager.dispose();

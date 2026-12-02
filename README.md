@@ -36,6 +36,8 @@ Não há disparo automático nem necessidade de mirar: você monta a sequência 
 - **✊ Punho Fechado:** **Reinicia** os selos montados
 - **🖐️ Mão Aberta:** **Lança** a magia montada (quanto mais rápido montar e lançar, maior o dano!)
 - **Tecla `G`:** Abre/fecha o **Grimório**, onde ficam salvas as magias descobertas
+- **Tecla `ESC` (em expedição):** Abre o **Menu da Expedição** (filtros, recalibração, reinício ou encerramento manual para ver o relatório da incursão)
+- **Tela de Resultado da Expedição:** Exibida ao vencer, morrer ou encerrar manualmente, com atalhos **`R`** (reiniciar masmorra), **`G`** (consultar grimório) e **`ESC`** (voltar ao menu)
 
 ---
 
