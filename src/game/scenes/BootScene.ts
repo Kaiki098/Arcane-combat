@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { BIOME_BACKDROPS } from '../../config/biomes';
 import { CREATURE_SPRITES } from '../../config/creatures';
 import { DUNGEON_SPRITE_ASSETS } from '../../config/dungeonAssets';
 import { BGM_KEY } from '../audio/bgm';
@@ -19,10 +18,6 @@ export class BootScene extends Phaser.Scene {
 
     for (const creature of CREATURE_SPRITES) {
       this.load.image(creature.key, `${import.meta.env.BASE_URL}sprites/creatures/${creature.file}`);
-    }
-
-    for (const backdrop of BIOME_BACKDROPS) {
-      this.load.image(backdrop.key, `${import.meta.env.BASE_URL}assets/biomes/${backdrop.file}`);
     }
 
     for (const asset of DUNGEON_SPRITE_ASSETS) {

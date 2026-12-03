@@ -1,5 +1,6 @@
 import { getBiomeForFloor } from '../config/biomes';
 import type { BiomeId } from '../config/biomes';
+import { BIOME_CREATURES } from '../config/creatures';
 import type {
   CardinalDirection,
   DungeonCellType,
@@ -51,6 +52,8 @@ export interface VisibleSlice {
   leftOpeningBackFace: WallFaceSpec | null;
   /** Face exata visível ao fundo de uma abertura lateral direita */
   rightOpeningBackFace: WallFaceSpec | null;
+  /** Sprite da criatura principal visível à distância em células de combate */
+  previewSpriteKey?: string;
 }
 
 export type MoveOutcome =
@@ -705,6 +708,13 @@ export class DungeonMapSystem {
       const rightOpeningBackFace =
         !isWall && !rightWall && rightAheadWall ? this.getWallFace(rax, ray, backDir) : null;
 
+      const previewSpriteKey =
+        cellType === 'boss'
+          ? BIOME_CREATURES[floorBiome].boss.spriteKey
+          : cellType === 'encounter'
+            ? BIOME_CREATURES[floorBiome].commons[0]?.spriteKey
+            : undefined;
+
       slices.push({
         depth,
         inBounds,
@@ -720,6 +730,7 @@ export class DungeonMapSystem {
         rightFace,
         leftOpeningBackFace,
         rightOpeningBackFace,
+        previewSpriteKey,
       });
 
       if (isWall) break;

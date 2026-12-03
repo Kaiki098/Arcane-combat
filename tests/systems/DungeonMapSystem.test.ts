@@ -313,9 +313,10 @@ describe('DungeonMapSystem (Topologia 11×11)', () => {
     expect(map.getPosition()).toEqual({ x: door.x, y: door.y, direction: 'north' });
     expect(map.getRawGrid()[door.y][door.x]).toBe('floor');
 
-    // Da soleira, enxerga Boss (depth 1), Portal de Ascensão (depth 2) e landmark_boss ao fundo (depth 3)
+    // Da soleira, enxerga Boss (depth 1, com sprite real), Portal de Ascensão (depth 2) e landmark_boss ao fundo (depth 3)
     const afterUnlockSlices = map.getVisibleSlice(3);
     expect(afterUnlockSlices[1].cellType).toBe('boss');
+    expect(afterUnlockSlices[1].previewSpriteKey).toBe('creature-dona-mandragora');
     expect(afterUnlockSlices[2].cellType).toBe('exit');
     expect(afterUnlockSlices[3].frontFace?.variant).toBe('landmark_boss');
     expect(map.getMinimapSnapshot().explored[boss.y][boss.x]).toBe(true);

@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BIOME_BACKDROPS,
   BIOME_THEMES,
   FLOOR_BIOME_CYCLE,
   getBiomeForFloor,
@@ -26,15 +25,12 @@ describe('biomes config', () => {
     expect(resolveActiveBiome(3, 'boss')).toBe('library');
   });
 
-  it('possui paletas e assets oficiais do Figma configurados para todos os 4 biomas', () => {
-    expect(BIOME_BACKDROPS).toHaveLength(4);
+  it('possui paletas configuradas para todos os 4 biomas', () => {
     const ids = [...FLOOR_BIOME_CYCLE, 'portal_gallery'] as const;
     for (const id of ids) {
       const theme = BIOME_THEMES[id];
       expect(theme.name.length).toBeGreaterThan(0);
       expect(theme.shortName.length).toBeGreaterThan(0);
-      expect(theme.textureKey).toMatch(/^biome-/);
-      expect(theme.file).toMatch(/\.png$/);
       expect(theme.ceilShades).toHaveLength(4);
       expect(theme.floorShades).toHaveLength(4);
       expect(theme.wallShades).toHaveLength(4);

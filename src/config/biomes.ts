@@ -8,8 +8,6 @@ export interface BiomeTheme {
   name: string;
   shortName: string;
   subtitle: string;
-  textureKey: string;
-  file: string;
   bgHex: number;
   ceilShades: readonly [number, number, number, number];
   floorShades: readonly [number, number, number, number];
@@ -28,8 +26,6 @@ export const BIOME_THEMES: Record<BiomeId, BiomeTheme> = {
     name: 'Estufa Fosforescente',
     shortName: 'ESTUFA',
     subtitle: 'Flora fora de controle',
-    textureKey: 'biome-greenhouse',
-    file: 'greenhouse.png',
     bgHex: 0x120d21,
     ceilShades: [0x1c1532, 0x17112a, 0x120d22, 0x0d0919],
     floorShades: [0x4c3a6e, 0x3f2f5d, 0x33254c, 0x261b3b],
@@ -44,8 +40,6 @@ export const BIOME_THEMES: Record<BiomeId, BiomeTheme> = {
     name: 'Galeria dos Portais',
     shortName: 'PORTAIS',
     subtitle: 'Um respiro entre os biomas',
-    textureKey: 'biome-portal-gallery',
-    file: 'portal-gallery.png',
     bgHex: 0x110c1e,
     ceilShades: [0x1d1633, 0x18122b, 0x130e23, 0x0e0a1a],
     floorShades: [0x523f75, 0x453464, 0x382952, 0x2b1f40],
@@ -60,8 +54,6 @@ export const BIOME_THEMES: Record<BiomeId, BiomeTheme> = {
     name: 'Forja Efervescente',
     shortName: 'FORJA',
     subtitle: 'Alquimia em ebulição',
-    textureKey: 'biome-forge',
-    file: 'forge.png',
     bgHex: 0x130d1e,
     ceilShades: [0x1f1630, 0x191228, 0x140e20, 0x0e0a17],
     floorShades: [0x4f3d6e, 0x42325e, 0x36284d, 0x291e3c],
@@ -76,8 +68,6 @@ export const BIOME_THEMES: Record<BiomeId, BiomeTheme> = {
     name: 'Biblioteca Tempestuosa',
     shortName: 'BIBLIOTECA',
     subtitle: 'Conhecimento eletrizante',
-    textureKey: 'biome-library',
-    file: 'library.png',
     bgHex: 0x110c20,
     ceilShades: [0x1b1433, 0x16102a, 0x110c22, 0x0c0819],
     floorShades: [0x523f78, 0x453466, 0x382954, 0x2a1f42],
@@ -88,11 +78,6 @@ export const BIOME_THEMES: Record<BiomeId, BiomeTheme> = {
     warmHex: 0xf8cd72,
   },
 };
-
-export const BIOME_BACKDROPS = Object.values(BIOME_THEMES).map((theme) => ({
-  key: theme.textureKey,
-  file: theme.file,
-}));
 
 /** Retorna o bioma principal do andar (1: Estufa, 2: Forja, 3: Biblioteca, ciclando em 4+). */
 export function getBiomeForFloor(floor: number): FloorBiomeId {

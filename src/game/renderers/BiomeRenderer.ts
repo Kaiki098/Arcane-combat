@@ -60,31 +60,21 @@ function lerp(a: number, b: number, t: number): number {
 
 /**
  * Renderizador 3D/2.5D unificado por faces pré-geradas no mundo:
- * - Em 'exploring': cada parede (frontal, lateral esquerda, lateral direita ou fundo de abertura)
- *   é renderizada pela mesma função `drawWallFace(quad, faceSpec)`, garantindo 100% de
- *   permanência visual ao girar 90°/180° e caminhar pelo andar.
- * - Em 'combat': exibe a arte oficial completa do Figma (1504×680) atrás das criaturas.
+ * Tanto em exploração quanto em combate, exibe o corredor 2.5D real com as faces
+ * pré-geradas no mundo (`drawWallFace`), garantindo continuidade visual perfeita ao
+ * iniciar uma batalha contra as criaturas na frente do cenário.
  */
 export class BiomeRenderer {
   private readonly scene: Phaser.Scene;
-  private readonly backdropImage: Phaser.GameObjects.Image;
   private readonly corridorGraphics: Phaser.GameObjects.Graphics;
   private readonly fgGraphics: Phaser.GameObjects.Graphics;
   private readonly wallImagePool: Phaser.GameObjects.Image[] = [];
   private readonly featureImagePool: Phaser.GameObjects.Image[] = [];
   private wallPoolCursor = 0;
   private featurePoolCursor = 0;
-  private currentTextureKey = '';
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
-    const initialKey = BIOME_THEMES.portal_gallery.textureKey;
-    const key = scene.textures.exists(initialKey) ? initialKey : '__DEFAULT';
-    this.backdropImage = scene.add
-      .image(GAME_WIDTH / 2, GAME_HEIGHT / 2, key)
-      .setDepth(0);
-    this.currentTextureKey = key;
-
     this.corridorGraphics = scene.add.graphics().setDepth(2);
     this.fgGraphics = scene.add.graphics().setDepth(18);
   }
@@ -95,7 +85,6 @@ export class BiomeRenderer {
     options: BiomeRenderOptions,
   ): void {
     const theme = BIOME_THEMES[biomeId];
-    const mode = options.mode;
     const offsetX = options.offsetX ?? 0;
     const offsetY = options.offsetY ?? 0;
     const stepProgress = Math.max(0, Math.min(1, options.stepProgress ?? 0));
@@ -107,28 +96,11 @@ export class BiomeRenderer {
     fg.clear();
     this.resetSpritePools();
 
-    if (
-      this.scene.textures.exists(theme.textureKey) &&
-      this.currentTextureKey !== theme.textureKey
-    ) {
-      this.backdropImage.setTexture(theme.textureKey);
-      this.currentTextureKey = theme.textureKey;
-    }
-
-    if (mode === 'combat') {
-      this.renderCombatBackdrop(offsetX, offsetY);
-      this.drawAmbientEffects(fg, biomeId, offsetX, offsetY, timeMs);
-      return;
-    }
-
-    // Em exploração, o cenário 3D usa apenas as faces pré-geradas no mundo (sem imagem flutuante)
-    this.backdropImage.setVisible(false);
     this.renderExploration3D(g, theme, slices, offsetX, offsetY, stepProgress, timeMs);
     this.drawAmbientEffects(fg, biomeId, offsetX, offsetY, timeMs);
   }
 
   public destroy(): void {
-    this.backdropImage.destroy();
     this.corridorGraphics.destroy();
     this.fgGraphics.destroy();
     for (const img of this.wallImagePool) img.destroy();
@@ -171,23 +143,7 @@ export class BiomeRenderer {
   }
 
   // ---------------------------------------------------------------------------
-  // Modo Combate — Arena Oficial do Figma
-  // ---------------------------------------------------------------------------
-
-  private renderCombatBackdrop(offsetX: number, offsetY: number): void {
-    const texW = this.backdropImage.width || 1504;
-    const texH = this.backdropImage.height || 680;
-    const coverScale = Math.max(GAME_WIDTH / texW, GAME_HEIGHT / texH) * 1.04;
-
-    this.backdropImage
-      .setVisible(true)
-      .setAlpha(1)
-      .setScale(coverScale)
-      .setPosition(GAME_WIDTH / 2 + offsetX * 0.5, GAME_HEIGHT / 2 + offsetY * 0.5);
-  }
-
-  // ---------------------------------------------------------------------------
-  // Modo Exploração — Projeção 3D Consistente a Partir de WallFaceSpec
+  // Modo Exploração & Combate — Projeção 3D Consistente a Partir de WallFaceSpec
   // ---------------------------------------------------------------------------
 
   private renderExploration3D(
@@ -1022,7 +978,11 @@ export class BiomeRenderer {
       g.fillRect(cx - sw / 2, cy - sh / 2, sw, sh);
     }
 
-    const featKey = getFeatureTextureKey(slice.cellType);
+    const previewKey =
+      slice.previewSpriteKey && this.scene.textures.exists(slice.previewSpriteKey)
+        ? slice.previewSpriteKey
+        : null;
+    const featKey = previewKey ?? getFeatureTextureKey(slice.cellType);
     if (featKey && this.scene.textures.exists(featKey)) {
       const img = this.acquireFeatureImage(featKey);
       const tint = DEPTH_TINTS[Math.min(DEPTH_TINTS.length - 1, depth)] ?? 0xffffff;
