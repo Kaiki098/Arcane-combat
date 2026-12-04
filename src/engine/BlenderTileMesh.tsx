@@ -105,6 +105,8 @@ function enforceNearestFiltering(mat: THREE.Material): void {
     std.side = THREE.DoubleSide;
     std.alphaTest = Math.max(std.alphaTest, 0.45);
     std.transparent = false;
+    std.depthWrite = true;
+    std.depthTest = true;
     std.needsUpdate = true;
   }
 }

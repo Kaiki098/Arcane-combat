@@ -108,7 +108,7 @@ export const DungeonCanvas: React.FC<DungeonCanvasProps> = ({
       shadows
       dpr={0.55}
       gl={{ antialias: false, powerPreference: 'high-performance' }}
-      camera={{ fov: 70, near: 0.1, far: 45 }}
+      camera={{ fov: 70, near: 0.2, far: 45 }}
       style={{ width: '100%', height: '100%', display: 'block', imageRendering: 'pixelated' }}
     >
       <color attach="background" args={[bgHex]} />
