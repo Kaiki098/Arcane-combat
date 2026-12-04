@@ -26,20 +26,28 @@ export const DIRECTION_RIGHT_VECTOR: Record<CardinalDirection, { dx: number; dz:
   west: { dx: 0, dz: -1 },
 };
 
+const BASE = import.meta.env.BASE_URL ?? '/';
+
 export function getBiomeWallModelUrl(biome: BiomeId): string {
-  return `/assets/models/${biome}/wall.glb`;
+  return `${BASE}assets/models/${biome}/wall.glb`;
 }
 
 export function getBiomeFloorModelUrl(biome: BiomeId): string {
-  return `/assets/models/${biome}/floor.glb`;
+  return `${BASE}assets/models/${biome}/floor.glb`;
 }
 
 export function getBiomePropModelUrl(biome: BiomeId): string {
-  return `/assets/models/${biome}/prop.glb`;
+  return `${BASE}assets/models/${biome}/prop.glb`;
+}
+
+export function getFloorEnvironmentModelUrl(floor: number, biome: BiomeId): string {
+  return `${BASE}assets/models/floors/floor${floor}_${biome}.glb`;
 }
 
 export const GLOBAL_MODEL_URLS = {
-  wall: '/assets/models/wall.glb',
-  floor: '/assets/models/floor.glb',
-  prop: '/assets/models/prop.glb',
+  wall: `${BASE}assets/models/wall.glb`,
+  floor: `${BASE}assets/models/floor.glb`,
+  prop: `${BASE}assets/models/prop.glb`,
+  boss_door: `${BASE}assets/models/boss_door.glb`,
+  secret_wall: `${BASE}assets/models/secret_wall.glb`,
 } as const;

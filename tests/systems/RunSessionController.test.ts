@@ -69,8 +69,8 @@ describe('RunSessionController', () => {
     expect(gameState.getSnapshot().floor).toBe(1);
     expect(gameState.getSnapshot().turnPhase).toBe('exploring');
     expect(onWorld).toHaveBeenCalledTimes(1);
-    expect(onWorld.mock.calls[0][0].playerX).toBe(5);
-    expect(onWorld.mock.calls[0][0].playerY).toBe(9);
+    expect(onWorld.mock.calls[0][0].playerX).toBe(6);
+    expect(onWorld.mock.calls[0][0].playerY).toBe(11);
     expect(onBanner).toHaveBeenCalledTimes(1);
   });
 
@@ -98,7 +98,7 @@ describe('RunSessionController', () => {
     eventBus.on('session:toast', onToast);
     eventBus.on('session:fx', onFx);
 
-    // No início (5, 9) virado para norte, recuar bate na parede sul (5, 10)
+    // No início (6, 11) virado para norte, recuar bate na parede sul (6, 12)
     controller.handleExploreAction('backward');
 
     expect(onToast).toHaveBeenCalledWith(

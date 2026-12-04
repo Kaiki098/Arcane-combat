@@ -627,8 +627,8 @@ button {
 }
 
 .hud-minimap-cell {
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
 }
 
 .hud-minimap-cell.is-player {
@@ -1455,4 +1455,10 @@ button {
   .hud-staff-img {
     width: 88px;
   }
+}
+
+/* Renderização pixel-art 2.5D retrô no canvas Three.js */
+.dungeon-canvas-layer canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }

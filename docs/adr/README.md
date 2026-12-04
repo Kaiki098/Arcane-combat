@@ -17,11 +17,12 @@ Este diretório armazena todas as decisões arquiteturais relevantes do projeto 
 | [0009](./0009-perfil-persistente-e-ui-santuario.md) | Perfil persistente e interface fullscreen do Santuário e Evoluções | Aceito |
 | [0010](./0010-exploracao-em-grid-blobber.md) | Exploração em grid (Blobber 1ª pessoa) inspirada em Vampire Crawlers | Aceito |
 | [0011](./0011-cenarios-25d-biomas-torre-do-desatino.md) | Cenários 2.5D pixel-art em 3 camadas (Biomas da Torre do Desatino) | Aceito |
-| [0012](./0012-topologia-rotas-portao-segredos-portal.md) | Topologia 11×11 com rotas ramificadas, portão rúnico, segredos e portal | Aceito |
+| [0012](./0012-topologia-rotas-portao-segredos-portal.md) | Topologia 11×11 com rotas ramificadas, portão rúnico, segredos e portal | Parcialmente substituído pelo 0017 |
 | [0013](./0013-arco-tres-andares-dois-combates-vitoria.md) | Arco fechado de 3 andares, 2 combates por andar e condição de vitória | Aceito |
 | [0014](./0014-pois-interativos-escudo-e-armadilhas-runicas.md) | POIs interativos, Escudo Arcano, Sobrecarga e Armadilhas Rúnicas | Aceito |
 | [0015](./0015-tela-finalizacao-masmorra-e-telemetria-run.md) | Tela de finalização da masmorra (HTML/CSS) e telemetria de run | Aceito |
 | [0016](./0016-migracao-react-r3f.md) | Migração para React 19 + React Three Fiber (2.5D) e RunSessionController | Aceito |
+| [0017](./0017-ambientes-handcrafted-blender.md) | Ambientes handcrafted 13×13 (Vampire Crawlers) e cenários por andar no Blender | Aceito |
 
 ---
 

@@ -333,7 +333,7 @@ export const CombatHud: React.FC<{ onOpenPause: () => void; onOpenGrimoire: () =
           <div
             className="hud-minimap-grid"
             style={{
-              gridTemplateColumns: `repeat(${snap.minimap.width}, 12px)`,
+              gridTemplateColumns: `repeat(${snap.minimap.width}, 10px)`,
             }}
           >
             {snap.minimap.cells.map((row, y) =>

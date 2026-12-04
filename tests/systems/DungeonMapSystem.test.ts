@@ -164,12 +164,12 @@ function walkTo(
   return lastResult;
 }
 
-describe('DungeonMapSystem (Topologia 11×11)', () => {
-  it('gera andares 11×11 com conectividade total, zero blocos 2×2 abertos e invariantes de progressão', () => {
+describe('DungeonMapSystem (Topologia 13×13)', () => {
+  it('carrega andares 13×13 com conectividade total, salas abertas e invariantes de progressão', () => {
     const map = new DungeonMapSystem();
 
-    for (let seed = 1; seed <= 30; seed++) {
-      map.generateFloor(seed, createSeededRng(seed * 97 + 13));
+    for (const floor of [1, 2, 3]) {
+      map.generateFloor(floor, createSeededRng(floor * 97 + 13));
       const grid = map.getRawGrid();
       const pos = map.getPosition();
 
@@ -207,17 +207,21 @@ describe('DungeonMapSystem (Topologia 11×11)', () => {
         }
       }
 
-      // 2. Zero blocos 2×2 abertos (fidelidade estrita ao renderizador 2.5D de corredores 1-tile)
+      // 2. Presença de salas abertas (pelo menos um bloco 2×2 aberto por andar, estilo Vampire Crawlers)
+      let hasOpenRoom2x2 = false;
       for (let y = 0; y < DUNGEON_GRID_SIZE - 1; y++) {
         for (let x = 0; x < DUNGEON_GRID_SIZE - 1; x++) {
-          const open2x2 =
+          if (
             grid[y][x] !== 'wall' &&
             grid[y][x + 1] !== 'wall' &&
             grid[y + 1][x] !== 'wall' &&
-            grid[y + 1][x + 1] !== 'wall';
-          expect(open2x2).toBe(false);
+            grid[y + 1][x + 1] !== 'wall'
+          ) {
+            hasOpenRoom2x2 = true;
+          }
         }
       }
+      expect(hasOpenRoom2x2).toBe(true);
 
       // 3. Invariantes de tranca: impossível atingir boss/exit sem passar por boss_door
       const withoutDoor = bfsReachable(grid, pos.x, pos.y, new Set(['wall', 'boss_door']));
@@ -228,8 +232,7 @@ describe('DungeonMapSystem (Topologia 11×11)', () => {
       const withoutBoss = bfsReachable(grid, pos.x, pos.y, new Set(['wall', 'boss']));
       expect(withoutBoss.has(`${exits[0].x},${exits[0].y}`)).toBe(false);
 
-      // 4. Invariante de pacing: exatamente 1 encontro comum protege a Chave Arcana,
-      // enquanto a ala oposta (Altar, Baú e Parede Secreta) pode ser explorada livremente
+      // 4. Invariante de pacing: 1 encontro protege a Chave Arcana, enquanto Altar/Baú são exploráveis antes
       const minToKey = minEncountersToReach(grid, pos.x, pos.y, keys[0].x, keys[0].y);
       expect(minToKey).toBe(1);
       const reachableWithoutCombat = bfsReachable(
@@ -244,14 +247,14 @@ describe('DungeonMapSystem (Topologia 11×11)', () => {
     }
   });
 
-  it('gera variação controlada entre andares com seeds diferentes', () => {
+  it('gera layouts distintos e determinísticos para os andares 1, 2 e 3', () => {
     const signatures = new Set<string>();
     const map = new DungeonMapSystem();
-    for (let seed = 1; seed <= 10; seed++) {
-      map.generateFloor(1, createSeededRng(seed * 7919));
+    for (const floor of [1, 2, 3]) {
+      map.generateFloor(floor, createSeededRng(floor * 7919));
       signatures.add(map.getRawGrid().map((r) => r.join(',')).join('|'));
     }
-    expect(signatures.size).toBeGreaterThan(3);
+    expect(signatures.size).toBe(3);
   });
 
   it('executa rotações de 90 graus e detecta colisão em paredes', () => {
@@ -261,9 +264,9 @@ describe('DungeonMapSystem (Topologia 11×11)', () => {
 
     expect(map.getPosition().direction).toBe('north');
     expect(map.turnRight().direction).toBe('east');
-    // A leste de (5, 9) é parede
+    // A leste de (6, 11) é parede
     expect(map.moveForward(dungeon).outcome).toBe('blocked');
-    expect(map.getPosition()).toEqual({ x: 5, y: 9, direction: 'east' });
+    expect(map.getPosition()).toEqual({ x: DUNGEON_START_X, y: DUNGEON_START_Y, direction: 'east' });
 
     expect(map.turnRight().direction).toBe('south');
     expect(map.turnRight().direction).toBe('west');
@@ -287,11 +290,11 @@ describe('DungeonMapSystem (Topologia 11×11)', () => {
     walkTo(map, dungeon, door.x, door.y + 1, { clearEncounters: true });
     faceDirection(map, 'north');
 
-    // A face frontal deve ser o Portão Rúnico e o Boss atrás dele permanece oculto no Fog of War
+    // A face frontal deve ser o Portão Rúnico (Boss já aparece no mapa estilo Vampire Crawlers)
     const beforeUnlockSlices = map.getVisibleSlice(3);
     expect(beforeUnlockSlices[1].isWall).toBe(true);
     expect(beforeUnlockSlices[1].frontFace?.variant).toBe('boss_door');
-    expect(map.getMinimapSnapshot().explored[boss.y][boss.x]).toBe(false);
+    expect(map.getMinimapSnapshot().explored[boss.y][boss.x]).toBe(true);
 
     // Tenta avançar sem chave -> door_locked, não move
     const lockedAttempt = map.moveForward(dungeon);
@@ -344,19 +347,20 @@ describe('DungeonMapSystem (Topologia 11×11)', () => {
     const grid = map.getRawGrid();
     const secretWall = findCells(grid, 'secret_wall')[0];
     const secretCache = findCells(grid, 'secret_cache')[0];
-    // Corredor adjacente à parede secreta (na ala esquerda x=3 ou direita x=7)
-    const approachX = secretWall.x < 5 ? secretWall.x + 1 : secretWall.x - 1;
-    const faceToSecret: CardinalDirection = secretWall.x < 5 ? 'west' : 'east';
+    // Corredor adjacente à parede secreta no Andar 2 (X=(2,10), corredor à direita em (3,10))
+    const approachX = secretWall.x + 1;
+    const faceToSecret: CardinalDirection = 'west';
 
     walkTo(map, dungeon, approachX, secretWall.y, { clearEncounters: true });
     faceDirection(map, faceToSecret);
 
-    // Antes de abrir: parece parede opaca com variante secret_cracked e NÃO vaza a câmara no Fog of War
+    // Antes de abrir: parece parede rachada na visão 2.5D, aparece disfarçada como 'wall' no minimapa
+    // e mantém a Câmara Secreta oculta até empurrar a parede secreta
     const slicesBefore = map.getVisibleSlice(3);
     expect(slicesBefore[1].isWall).toBe(true);
     expect(slicesBefore[1].frontFace?.variant).toBe('secret_cracked');
     const minimapBefore = map.getMinimapSnapshot();
-    expect(minimapBefore.explored[secretWall.y][secretWall.x]).toBe(true);
+    expect(minimapBefore.cells[secretWall.y][secretWall.x]).toBe('wall');
     expect(minimapBefore.explored[secretCache.y][secretCache.x]).toBe(false);
 
     // Avança contra a parede secreta -> abre passagem e revela a câmara secreta
@@ -394,14 +398,13 @@ describe('DungeonMapSystem (Topologia 11×11)', () => {
     expect(leftAtStart).not.toBeNull();
     expect(rightAtStart).not.toBeNull();
 
-    // Fog of War inicial: revela start e encruzilhada (5,8), mas mantém topo e alas ocultos
+    // Mapa inteiro revelado desde o início (estilo Vampire Crawlers), exceto secret_cache
     const initialMinimap = map.getMinimapSnapshot();
-    expect(initialMinimap.explored[9][5]).toBe(true);
-    expect(initialMinimap.explored[8][5]).toBe(true);
-    expect(initialMinimap.explored[8][4]).toBe(true);
-    expect(initialMinimap.explored[8][6]).toBe(true);
-    expect(initialMinimap.explored[2][5]).toBe(false);
-    expect(initialMinimap.explored[1][5]).toBe(false);
+    const [secretCache1] = findCells(map.getRawGrid(), 'secret_cache');
+    expect(initialMinimap.explored[DUNGEON_START_Y][DUNGEON_START_X]).toBe(true);
+    expect(initialMinimap.explored[2][6]).toBe(true);
+    expect(initialMinimap.explored[1][6]).toBe(true);
+    expect(initialMinimap.explored[secretCache1.y][secretCache1.x]).toBe(false);
 
     // Vira 90° à esquerda (Oeste): a antiga parede esquerda vira exatamente a parede frontal
     map.turnLeft();
@@ -428,15 +431,15 @@ describe('DungeonMapSystem (Topologia 11×11)', () => {
     expect(southSlices[1].frontFace?.variant).toBe('landmark_portals');
     expect(southSlices[1].frontFace?.biome).toBe('portal_gallery');
 
-    // Volta para Norte, avança 1 passo para a encruzilhada (5,8) e vira 180°: vestíbulo start continua portal_gallery
+    // Volta para Norte, avança 1 passo para (6, 10) na entrada do pátio e vira 180°: vestíbulo start continua portal_gallery
     map.turnRight();
     map.turnRight();
     expect(map.moveForward(dungeon, () => 0.5).outcome).toBe('moved');
-    // Em (5,8) olhando Norte: encruzilhada em T (parede à frente, corredor aberto esquerda e direita)
+    // Em (6, 10) olhando Norte: espaço aberto esquerda, direita e à frente (6, 9)
     const forkSlices = map.getVisibleSlice(3);
     expect(forkSlices[0].leftWall).toBe(false);
     expect(forkSlices[0].rightWall).toBe(false);
-    expect(forkSlices[1].isWall).toBe(true);
+    expect(forkSlices[1].isWall).toBe(false);
 
     map.turnRight();
     map.turnRight();

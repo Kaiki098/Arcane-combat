@@ -1,6 +1,12 @@
 import { getBiomeForFloor } from '../config/biomes';
 import type { BiomeId } from '../config/biomes';
 import { BIOME_CREATURES } from '../config/creatures';
+import {
+  DUNGEON_GRID_SIZE,
+  DUNGEON_START_X,
+  DUNGEON_START_Y,
+  parseFloorLayout,
+} from '../config/floors';
 import type {
   CardinalDirection,
   DungeonCellType,
@@ -9,9 +15,7 @@ import type {
 import { DUNGEON_CONFIG } from './DungeonSystem';
 import type { DungeonRoom, DungeonSystem } from './DungeonSystem';
 
-export const DUNGEON_GRID_SIZE = 11;
-export const DUNGEON_START_X = 5;
-export const DUNGEON_START_Y = 9;
+export { DUNGEON_GRID_SIZE, DUNGEON_START_X, DUNGEON_START_Y };
 
 export type WallVariant =
   | 'plain'
@@ -90,9 +94,6 @@ const DIRECTION_DELTA: Record<CardinalDirection, { dx: number; dy: number }> = {
   west: { dx: -1, dy: 0 },
 };
 
-const LEFT_WING_X = 3;
-const RIGHT_WING_X = 7;
-
 function oppositeDirection(dir: CardinalDirection): CardinalDirection {
   const idx = DIRECTION_ORDER.indexOf(dir);
   return DIRECTION_ORDER[(idx + 2) % 4];
@@ -125,181 +126,28 @@ export class DungeonMapSystem {
   private bossDefeated = false;
 
   /**
-   * Gera um andar 11×11 com rotas ramificadas (Alas Oeste e Leste), loop central,
-   * Portão Rúnico selado pela Chave Arcana, 1 passagem secreta e Portal de Ascensão.
-   * Mantém corredores de 1 tile (zero blocos 2×2 abertos) para fidelidade total em 2.5D.
+   * Carrega o layout fixo (handcrafted) do andar 13×13 (Vampire Crawlers style).
+   * O mapa inteiro aparece revelado no minimapa desde o início, ocultando apenas a Câmara Secreta ($).
    */
   public generateFloor(floorNumber: number, randomFn: () => number = Math.random): void {
     this.floor = Math.max(1, floorNumber);
     this.roomsClearedInFloor = 0;
     this.hasFloorKey = false;
     this.bossDefeated = false;
-    this.cells = createEmptyGrid(this.size, 'wall');
-    this.explored = createEmptyGrid(this.size, false);
     this.wallFaces.clear();
 
-    this.playerX = DUNGEON_START_X;
-    this.playerY = DUNGEON_START_Y;
+    const parsed = parseFloorLayout(this.floor);
+    this.cells = parsed.cells;
+    this.explored = this.cells.map((row) =>
+      row.map((cell) => cell !== 'secret_cache'),
+    );
+
+    this.playerX = parsed.startX;
+    this.playerY = parsed.startY;
     this.direction = 'north';
 
-    // 1. Vestíbulo inicial (Galeria dos Portais) e corredor norte do Guardião
-    this.cells[9][5] = 'start';
-    this.cells[3][5] = 'boss_door';
-    this.cells[2][5] = 'boss';
-    this.cells[1][5] = 'exit';
-
-    // 2. Circuito principal de 1 tile: bifurcação sul (y=8), loop central (y=6), convergência norte (y=4)
-    for (let x = LEFT_WING_X; x <= RIGHT_WING_X; x++) {
-      this.cells[8][x] = 'floor';
-      this.cells[6][x] = 'floor';
-      this.cells[4][x] = 'floor';
-    }
-
-    // Alas verticais conectando y=8 até y=4 (sem blocos 2×2 pois x=4,5,6 permanecem parede em y=7 e y=5)
-    for (let y = 4; y <= 8; y++) {
-      this.cells[y][LEFT_WING_X] = 'floor';
-      this.cells[y][RIGHT_WING_X] = 'floor';
-    }
-
-    // 3. Alcova da Chave Arcana: 1 encontro comum obrigatório (Sala 1/2) guardando a Chave
-    // na ala sorteada; a ala oposta fica livre para exploração (Altar, Baú e Parede Secreta).
-    const keyOnWest = randomFn() < 0.5;
-    const keyY = randomFn() < 0.65 ? 5 : 4;
-    if (keyOnWest) {
-      this.cells[keyY][2] = 'encounter';
-      this.cells[keyY][1] = 'key';
-    } else {
-      this.cells[keyY][8] = 'encounter';
-      this.cells[keyY][9] = 'key';
-    }
-
-    // 5. Câmara Secreta no lado oposto à Chave (altura sorteada entre y=4, 5 ou 6)
-    const secretOptions = [4, 5, 6] as const;
-    const secretY = secretOptions[Math.floor(randomFn() * secretOptions.length)] ?? 5;
-    const secretOnWest = !keyOnWest;
-    if (secretOnWest) {
-      this.cells[secretY][2] = 'secret_wall';
-      this.cells[secretY][1] = 'secret_cache';
-    } else {
-      this.cells[secretY][8] = 'secret_wall';
-      this.cells[secretY][9] = 'secret_cache';
-    }
-
-    // 6. Pontos de interesse (Altar e Baú) distribuídos com variação controlada sem criar blocos 2×2
-    const sideBranchCandidates: Array<{ side: 'west' | 'east'; y: number }> = [
-      { side: 'west', y: 8 },
-      { side: 'east', y: 8 },
-    ];
-    // Se a câmara secreta ficou em y=6, y=4 no lado dela está separado por parede (y=5) e fica livre
-    if (secretY === 6) {
-      sideBranchCandidates.push({ side: secretOnWest ? 'west' : 'east', y: 4 });
-    }
-    // Se a chave ficou em y=4, y=6 no lado dela está separado por parede (y=5) e fica livre
-    if (keyY === 4) {
-      sideBranchCandidates.push({ side: keyOnWest ? 'west' : 'east', y: 6 });
-    }
-
-    // Embaralha candidatos de ramais laterais
-    for (let i = sideBranchCandidates.length - 1; i > 0; i--) {
-      const j = Math.floor(randomFn() * (i + 1));
-      [sideBranchCandidates[i], sideBranchCandidates[j]] = [
-        sideBranchCandidates[j],
-        sideBranchCandidates[i],
-      ];
-    }
-
-    const shrineInLoopCenter = randomFn() < 0.6;
-    if (shrineInLoopCenter) {
-      this.cells[6][5] = 'shrine';
-      const chestSlot = sideBranchCandidates[0];
-      if (chestSlot) {
-        this.carveExternalAlcove(chestSlot.side, chestSlot.y, 'chest', randomFn);
-      }
-    } else {
-      const shrineSlot = sideBranchCandidates[0];
-      const chestSlot = sideBranchCandidates[1];
-      if (shrineSlot) {
-        this.carveExternalAlcove(shrineSlot.side, shrineSlot.y, 'shrine', randomFn);
-      } else {
-        this.cells[6][5] = 'shrine';
-      }
-      if (chestSlot) {
-        this.carveExternalAlcove(chestSlot.side, chestSlot.y, 'chest', randomFn);
-      } else {
-        this.cells[6][5] = 'chest';
-      }
-    }
-
-    // 7. Armadilhas Rúnicas visíveis em 2.5D (1 no Andar 1; 1–2 nos Andares 2–3), sempre contornáveis
-    this.placeRunicTraps(randomFn);
-
-    // 8. Pré-gera todas as faces de parede, porta e parede secreta para permanência 360°
     this.pregenerateWallFaces(randomFn);
     this.revealAroundPlayer();
-  }
-
-  private placeRunicTraps(randomFn: () => number): void {
-    const trapCount = this.floor === 1 ? 1 : randomFn() < 0.65 ? 2 : 1;
-
-    const allLoopSlots: Array<{ x: number; y: number; side: 'west' | 'east' }> = [
-      { x: 4, y: 6, side: 'west' },
-      { x: 6, y: 6, side: 'east' },
-    ];
-    const loopSlots = allLoopSlots.filter((s) => this.cells[s.y][s.x] === 'floor');
-
-    const allWingSlots: Array<{ x: number; y: number; side: 'west' | 'east' }> = [
-      { x: LEFT_WING_X, y: 7, side: 'west' },
-      { x: RIGHT_WING_X, y: 7, side: 'east' },
-      { x: LEFT_WING_X, y: 5, side: 'west' },
-      { x: RIGHT_WING_X, y: 5, side: 'east' },
-    ];
-    const wingSlots = allWingSlots.filter((s) => this.cells[s.y][s.x] === 'floor');
-
-    if (trapCount === 1) {
-      const combined = [...loopSlots, ...wingSlots];
-      const pick = combined[Math.floor(randomFn() * combined.length)];
-      if (pick) {
-        this.cells[pick.y][pick.x] = 'trap';
-      }
-      return;
-    }
-
-    // Com 2 armadilhas: coloca 1 em um lado do loop e 1 na ala oposta para manter rota limpa alternativa
-    const loopPick = loopSlots[Math.floor(randomFn() * loopSlots.length)];
-    if (loopPick) {
-      this.cells[loopPick.y][loopPick.x] = 'trap';
-    }
-    const oppositeWings = loopPick
-      ? wingSlots.filter((w) => w.side !== loopPick.side)
-      : wingSlots;
-    const wingPick = oppositeWings[Math.floor(randomFn() * oppositeWings.length)] ?? wingSlots[0];
-    if (wingPick) {
-      this.cells[wingPick.y][wingPick.x] = 'trap';
-    }
-  }
-
-  private carveExternalAlcove(
-    side: 'west' | 'east',
-    y: number,
-    rewardType: 'shrine' | 'chest',
-    randomFn: () => number,
-  ): void {
-    const length = randomFn() < 0.5 ? 1 : 2;
-    const originX = side === 'west' ? LEFT_WING_X : RIGHT_WING_X;
-    const dirX = side === 'west' ? -1 : 1;
-
-    let lastX = originX;
-    for (let step = 1; step <= length; step++) {
-      const nx = originX + dirX * step;
-      if (nx <= 0 || nx >= this.size - 1) break;
-      if (this.cells[y][nx] !== 'wall') break;
-      this.cells[y][nx] = 'floor';
-      lastX = nx;
-    }
-
-    if (lastX !== originX && this.cells[y][lastX] === 'floor') {
-      this.cells[y][lastX] = rewardType;
-    }
   }
 
   private pregenerateWallFaces(randomFn: () => number): void {
@@ -746,7 +594,10 @@ export class DungeonMapSystem {
       playerX: this.playerX,
       playerY: this.playerY,
       direction: this.direction,
-      cells: this.cells.map((row) => [...row]),
+      // Mantém paredes secretas disfarçadas como parede comum no minimapa até serem reveladas
+      cells: this.cells.map((row) =>
+        row.map((cell) => (cell === 'secret_wall' ? 'wall' : cell)),
+      ),
       explored: this.explored.map((row) => [...row]),
       hasFloorKey: this.hasFloorKey,
       bossDefeated: this.bossDefeated,

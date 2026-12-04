@@ -86,6 +86,29 @@ class ModelErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryStat
   }
 }
 
+function enforceNearestFiltering(mat: THREE.Material): void {
+  const std = mat as THREE.MeshStandardMaterial;
+  const maps = [std.map, std.emissiveMap];
+  for (const tex of maps) {
+    if (!tex) continue;
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+  }
+
+  if (std.emissiveMap) {
+    std.emissiveIntensity = Math.max(std.emissiveIntensity ?? 1, 1.5);
+  }
+
+  if (std.transparent || std.alphaTest > 0) {
+    std.side = THREE.DoubleSide;
+    std.alphaTest = Math.max(std.alphaTest, 0.45);
+    std.transparent = false;
+    std.needsUpdate = true;
+  }
+}
+
 function GLTFInstance({ url }: { url: string }) {
   const { scene } = useGLTF(url);
 
@@ -96,6 +119,11 @@ function GLTFInstance({ url }: { url: string }) {
         const mesh = obj as THREE.Mesh;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach(enforceNearestFiltering);
+        } else if (mesh.material) {
+          enforceNearestFiltering(mesh.material);
+        }
       }
     });
     return clone;
@@ -153,6 +181,32 @@ const GeometricFallback: React.FC<{ kind: TileMeshKind; biome: BiomeId }> = ({ k
     </mesh>
   );
 };
+
+export function useModelAvailable(url: string): boolean {
+  const [available, setAvailable] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void checkModelAvailable(url).then((ok) => {
+      if (active) setAvailable(ok);
+    });
+    return () => {
+      active = false;
+    };
+  }, [url]);
+
+  return available;
+}
+
+export const FloorEnvironmentModel: React.FC<{ url: string }> = React.memo(({ url }) => {
+  return (
+    <ModelErrorBoundary fallback={null}>
+      <Suspense fallback={null}>
+        <GLTFInstance url={url} />
+      </Suspense>
+    </ModelErrorBoundary>
+  );
+});
 
 export const BlenderTileMesh: React.FC<BlenderTileMeshProps> = React.memo(
   ({ kind, biome, primaryModelUrl, fallbackModelUrl, position }) => {

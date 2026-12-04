@@ -27,7 +27,7 @@ scripts/
 └── copy-mediapipe-wasm.mjs # Copia binários WASM do MediaPipe para public/wasm/mediapipe/ no postinstall
 
 src/
-├── config/          # constants.ts, elements.ts, seals.ts, recipes.ts, tempo.ts, biomes.ts, creatures.ts e dungeonAssets.ts
+├── config/          # constants.ts, elements.ts, seals.ts, recipes.ts, tempo.ts, biomes.ts, creatures.ts, dungeonAssets.ts e floors.ts (layouts 13x13)
 ├── styles/          # main.css (design system Pixel-Art Dark Arcane para todas as telas)
 ├── types/           # vision.ts, visionPorts.ts, storage.ts, game.ts e events.ts
 ├── vision/          # CameraManager, OpenCvProcessor, HandTracker, GestureRecognizer, VisionOverlay e VisionService
@@ -36,8 +36,11 @@ src/
 ├── ui/              # React 19 (App.tsx, context/GameContext.tsx, hooks/useEventBus.ts, BrowserStorage.ts e components/)
 └── main.tsx         # Composition Root: instancia dependências e monta <App /> no #root
 
+blender/
+└── arcane_floors.blend # Cenas 3D dos 3 andares (Floor1_Greenhouse, Floor2_Forge, Floor3_Library) na escala 2m/tile
+
 tests/
-├── config/          # biomes.test.ts e dungeonAssets.test.ts
+├── config/          # biomes.test.ts, dungeonAssets.test.ts e floors.test.ts
 ├── vision/          # GestureRecognizer.test.ts e VisionService.test.ts
 └── systems/         # EventBus, RunSessionController, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, PoiSystem, CombatSystem, DungeonSystem, DungeonMapSystem, RunStatsTracker e GameState
 ```
@@ -45,7 +48,7 @@ tests/
 ## 3. Contratos Principais
 
 - **Comunicação Visão ↔ Jogo:** O módulo `src/vision/` publica `VisionSnapshot` e eventos via `EventBus` (`src/systems/EventBus.ts`). O jogo consome `stableGesture`, `handDetected` e `motionEnergy` em combate (selos), na tela de escolhas e na exploração (`closed_fist` dissipa Armadilhas Rúnicas à frente).
-- **Exploração em Grid ↔ HUD:** Durante `turnPhase === 'exploring'`, `DungeonScene` aceita teclado (`WASD`/Setas/`Q`/`E`/`F`/`Espaço`), gesto `✊` (quando há armadilha à frente) e eventos `'explore:action'` da HUD, navegando em um grid `11×11` de 3 andares (`DUNGEON_CONFIG.TOTAL_FLOORS = 3`, `ROOMS_PER_FLOOR = 2`) com ala de Chave, ala de exploração (Baú, Altar, Parede Secreta), Armadilhas Rúnicas (`trap`), loop central, Portão Rúnico (`boss_door`) e Portal pós-Guardião (`exit`). `DungeonMapSystem` projeta fatias 2.5D com oclusão e Fog of War real para o `BiomeRenderer` e publica `DungeonMinimapSnapshot` (`hasFloorKey`, `bossDefeated`, `trapAhead`) no `GameState`.
+- **Exploração em Grid 13×13 ↔ HUD & Blender:** Durante `turnPhase === 'exploring'`, `RunSessionController` aceita teclado (`WASD`/Setas/`Q`/`E`/`F`/`Espaço`), gesto `✊` (quando há armadilha à frente) e eventos `'explore:action'` da HUD, navegando nos 3 andares handcrafted (`src/config/floors.ts`, início `(6, 11)`) com salas abertas, ala de Chave, Baú, Altar, Armadilhas Rúnicas (`trap`), Portão Rúnico (`boss_door`), Portal pós-Guardião (`exit`) e Câmara Secreta (`secret_wall`/`secret_cache`). No estilo *Vampire Crawlers*, o minimapa (`DungeonMinimapSnapshot`) revela todo o andar desde o início exceto a Câmara Secreta (`explored[y][x] = false` e `secret_wall` disfarçada como `'wall'`), enquanto `DungeonCanvas` carrega `public/assets/models/floors/floor{1,2,3}_{biome}.glb` e instancia dinamicamente `boss_door.glb`, `secret_wall.glb`, POIs e inimigos `<Billboard>`.
 - **Comunicação Jogo ↔ UI de Evolução, POIs e Fim de Run:** Ao concluir combates ou interagir com Altares (`mode: 'shrine'`) e Câmaras Secretas (`mode: 'secret_cache'`), `DungeonScene` emite `'reward:offer'` (montado via `ProgressionSystem` ou `PoiSystem`) e aguarda `'reward:chosen'` do `EvolutionOverlay`. Baús e POIs alimentam `shield` e `nextCombatDamageBonus` em `GameState` (consumidos por `CombatSystem` e exibidos no `HudManager`). Durante toda a expedição, `RunStatsTracker` acumula tempo ativo (pausado via `'game:paused'`), magias lançadas, dano causado/recebido, maior golpe, conjurações rápidas, ritmo médio e ranking por magia. Ao finalizar a partida — por vitória (`markVictory()` no Portal da Vitória do Andar 3 + `ProfileStore.recordVictory()`), derrota (`hp === 0`) ou encerramento manual (`'game:abandon'` via `PauseMenuPanel` → `markAbandoned()`) — `DungeonScene` emite `'game:over'` com `RunSummarySnapshot` e transita o Phaser para `GameOverScene` (cena de espera). `RunSummaryScreen` exibe o relatório completo da expedição com atalhos para reiniciar (`R` → `'game:restart'`), consultar o Grimório (`G`, retornando ao resumo via `body.in-run-summary`) ou voltar ao menu (`ESC` → `'game:exit'`).
 - **Inversão de Dependência:** Interfaces em `src/types/visionPorts.ts` e `src/types/storage.ts` (`IKeyValueStorage`) permitem testar `VisionService`, `GrimoireStore` e `ProfileStore` de forma determinística sem webcam ou `localStorage`.
 

@@ -364,13 +364,14 @@ export class RunSessionController {
   public getWorldSnapshot(): SessionWorldSnapshot {
     const pos = this.dungeonMap.getPosition();
     const minimap = this.dungeonMap.getMinimapSnapshot();
+    const rawCells = this.dungeonMap.getRawGrid();
     const biome = getBiomeForFloor(this.currentFloor);
-    const corridorPreviews = this.collectCorridorPreviews(minimap.cells, minimap.explored, biome);
+    const corridorPreviews = this.collectCorridorPreviews(rawCells, minimap.explored, biome);
 
     return {
       floor: this.currentFloor,
       biome,
-      cells: minimap.cells,
+      cells: rawCells,
       explored: minimap.explored,
       playerX: pos.x,
       playerY: pos.y,
