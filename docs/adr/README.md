@@ -11,7 +11,7 @@ Este diretório armazena todas as decisões arquiteturais relevantes do projeto 
 | [0003](./0003-mecanica-de-mira-e-disparo.md) | Mecânica de mira livre pela mão e disparo com cooldown | Substituído pelo 0007 |
 | [0004](./0004-arquitetura-desacoplada-e-loop-visao.md) | Arquitetura desacoplada, EventBus e separação de FPS | Aceito |
 | [0005](./0005-estrategia-de-testes-automatizados.md) | Estratégia de testes automatizados com Vitest e Ports/Adapters | Aceito |
-| [0006](./0006-migracao-phaser-4-e-pnpm.md) | Migração para Phaser 4 e gerenciador de pacotes pnpm | Aceito |
+| [0006](./0006-migracao-phaser-4-e-pnpm.md) | Migração para Phaser 4 e gerenciador de pacotes pnpm | Substituído pelo 0016 (mantém pnpm) |
 | [0007](./0007-primeira-pessoa-turboturn-e-combos.md) | Combate em primeira pessoa (Blobber 2.5D) e sistema Turboturn | Parcialmente substituído pelo 0008 |
 | [0008](./0008-jutsus-por-selos-descoberta-e-progressao.md) | Magias por selos, descoberta de receitas e progressão | Aceito |
 | [0009](./0009-perfil-persistente-e-ui-santuario.md) | Perfil persistente e interface fullscreen do Santuário e Evoluções | Aceito |
@@ -21,6 +21,7 @@ Este diretório armazena todas as decisões arquiteturais relevantes do projeto 
 | [0013](./0013-arco-tres-andares-dois-combates-vitoria.md) | Arco fechado de 3 andares, 2 combates por andar e condição de vitória | Aceito |
 | [0014](./0014-pois-interativos-escudo-e-armadilhas-runicas.md) | POIs interativos, Escudo Arcano, Sobrecarga e Armadilhas Rúnicas | Aceito |
 | [0015](./0015-tela-finalizacao-masmorra-e-telemetria-run.md) | Tela de finalização da masmorra (HTML/CSS) e telemetria de run | Aceito |
+| [0016](./0016-migracao-react-r3f.md) | Migração para React 19 + React Three Fiber (2.5D) e RunSessionController | Aceito |
 
 ---
 

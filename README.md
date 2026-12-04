@@ -6,8 +6,8 @@ Dungeon crawler 2D em **primeira pessoa** rodando 100% no navegador, no qual o j
 
 ## Stack Tecnológica
 
-- **TypeScript + Vite** — linguagem principal e bundler.
-- **Phaser 4** — engine 2D (cenário em primeira pessoa 2.5D, partículas, cenas e animações).
+- **TypeScript + Vite + React 19** — linguagem principal, bundler e interface declarativa.
+- **React Three Fiber + Three.js (`@react-three/fiber`, `@react-three/drei`)** — cenário 2.5D em primeira pessoa com suporte a modelos `.glb` do Blender e sprites *billboard* pixel art.
 - **MediaPipe Tasks Vision (`HandLandmarker`)** — rastreamento em tempo real dos 21 landmarks da mão via WebAssembly/GPU.
 - **OpenCV.js (`@techstark/opencv-js`)** — processamento de imagem real integrado ao pipeline de visão.
 - **Vitest** — testes unitários e de orquestração.

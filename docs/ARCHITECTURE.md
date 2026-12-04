@@ -4,7 +4,7 @@ Este documento descreve a arquitetura viva do projeto **Arcane Combat**. Sempre 
 
 ## 1. Visão Geral em Camadas
 
-O sistema é dividido em quatro camadas desacopladas, garantindo que a visão computacional não dependa do Phaser 4 e que as regras de jogo possam ser testadas sem DOM, WebGL ou webcam física.
+O sistema é dividido em quatro camadas desacopladas, garantindo que a visão computacional e as regras puras não dependam de React, Three.js ou DOM e possam ser testadas sem WebGL ou webcam física.
 
 ```text
 Webcam (MediaStream)
@@ -13,10 +13,11 @@ Webcam (MediaStream)
         ├─> HandTracker (MediaPipe HandLandmarker -> 21 landmarks)
         ├─> GestureRecognizer (Lógica pura: ângulos/vetores/polegar + janelas por gesto)
         └─> EventBus / VisionSnapshot
-              └─> DungeonScene (Phaser 4, 1ª Pessoa 2.5D)
+              └─> RunSessionController (src/systems/, TypeScript puro)
                     ├─> SealSystem / TempoSystem / RecipeBook / CombatSystem / RunStatsTracker
                     ├─> DungeonMapSystem / DungeonSystem / PoiSystem / ProgressionSystem / GrimoireStore / ProfileStore / GameState
-                    └─> HUD (Minimapa, Selos & Tempo), SanctuaryNav, CalibrationScreen, GrimoirePanel, ProgressionScreen, EvolutionOverlay, RunSummaryScreen & WebcamPanel
+                    ├─> src/engine/ (React Three Fiber + Three.js, 1ª Pessoa 2.5D, Blender .glb + Billboards)
+                    └─> src/ui/ (React 19: Santuário, CombatHud, WebcamPanel, Modais de Evolução/Pausa/Fim)
 ```
 
 ## 2. Estrutura de Diretórios Implementada
@@ -30,15 +31,15 @@ src/
 ├── styles/          # main.css (design system Pixel-Art Dark Arcane para todas as telas)
 ├── types/           # vision.ts, visionPorts.ts, storage.ts, game.ts e events.ts
 ├── vision/          # CameraManager, OpenCvProcessor, HandTracker, GestureRecognizer, VisionOverlay e VisionService
-├── systems/         # Regras puras (EventBus, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, PoiSystem, CombatSystem, DungeonSystem, DungeonMapSystem, RunStatsTracker, GameState)
-├── game/            # PhaserGame + audio (bgm) + scenes (Boot, Menu, DungeonScene, GameOver) + entities (DungeonEnemy) + renderers (BiomeRenderer)
-├── ui/              # StartScreen, SanctuaryNav, CalibrationScreen, GrimoirePanel, ProgressionScreen, EvolutionOverlay, RunSummaryScreen, HudManager, PauseMenuPanel, BrowserStorage, WebcamPanel e pixelIcons
-└── main.ts          # Composition Root: instancia dependências e conecta Visão, Jogo, Perfil, Grimório e UI
+├── systems/         # Regras puras (EventBus, RunSessionController, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, PoiSystem, CombatSystem, DungeonSystem, DungeonMapSystem, RunStatsTracker, GameState)
+├── engine/          # Cena 2.5D em React Three Fiber (DungeonCanvas, FirstPersonRig, BlenderTileMesh, EntityBillboard, AudioController, textureCache, constants)
+├── ui/              # React 19 (App.tsx, context/GameContext.tsx, hooks/useEventBus.ts, BrowserStorage.ts e components/)
+└── main.tsx         # Composition Root: instancia dependências e monta <App /> no #root
 
 tests/
 ├── config/          # biomes.test.ts e dungeonAssets.test.ts
 ├── vision/          # GestureRecognizer.test.ts e VisionService.test.ts
-└── systems/         # EventBus, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, PoiSystem, CombatSystem, DungeonSystem, DungeonMapSystem, RunStatsTracker e GameState
+└── systems/         # EventBus, RunSessionController, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, PoiSystem, CombatSystem, DungeonSystem, DungeonMapSystem, RunStatsTracker e GameState
 ```
 
 ## 3. Contratos Principais
