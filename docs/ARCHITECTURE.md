@@ -29,18 +29,25 @@ scripts/
 src/
 ├── config/          # constants.ts, elements.ts, seals.ts, recipes.ts, tempo.ts, biomes.ts, creatures.ts, dungeonAssets.ts e floors.ts (layouts 13x13)
 ├── styles/          # main.css (design system Pixel-Art Dark Arcane para todas as telas)
-├── types/           # vision.ts, visionPorts.ts, storage.ts, game.ts e events.ts
+├── types/           # vision.ts, visionPorts.ts, storage.ts, game.ts, events.ts e remote.ts
 ├── vision/          # CameraManager, OpenCvProcessor, HandTracker, GestureRecognizer, VisionOverlay e VisionService
+├── network/         # RemoteProtocol.ts, StateDiffEncoder.ts, WebRtcSignalingTransport.ts e RemoteHostBridge.ts
 ├── systems/         # Regras puras (EventBus, RunSessionController, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, PoiSystem, CombatSystem, DungeonSystem, DungeonMapSystem, RunStatsTracker, GameState)
 ├── engine/          # Cena 2.5D em React Three Fiber (DungeonCanvas, FirstPersonRig, BlenderTileMesh, EntityBillboard, AudioController, textureCache, constants)
-├── ui/              # React 19 (App.tsx, context/GameContext.tsx, hooks/useEventBus.ts, BrowserStorage.ts e components/)
-└── main.tsx         # Composition Root: instancia dependências e monta <App /> no #root
+├── ui/              # React 19 (App.tsx, controller/MobileControllerApp.tsx, context/GameContext.tsx, hooks/useEventBus.ts, BrowserStorage.ts e components/)
+└── main.tsx         # Composition Root: roteia ?controller=CODE ou monta <App /> no #root
+
+server/
+├── node-signaling.ts    # Servidor WebSocket efêmero local (pnpm dev:signal)
+├── cloudflare-worker.ts # Worker + RoomDurableObject para produção global na edge
+└── wrangler.toml        # Configuração Cloudflare Workers
 
 blender/
 └── arcane_floors.blend # Cenas 3D dos 3 andares (Floor1_Greenhouse, Floor2_Forge, Floor3_Library) na escala 2m/tile
 
 tests/
 ├── config/          # biomes.test.ts, dungeonAssets.test.ts e floors.test.ts
+├── network/         # RemoteProtocol.test.ts e StateDiffEncoder.test.ts
 ├── vision/          # GestureRecognizer.test.ts e VisionService.test.ts
 └── systems/         # EventBus, RunSessionController, SealSystem, TempoSystem, RecipeBook, GrimoireStore, ProfileStore, ProgressionSystem, PoiSystem, CombatSystem, DungeonSystem, DungeonMapSystem, RunStatsTracker e GameState
 ```

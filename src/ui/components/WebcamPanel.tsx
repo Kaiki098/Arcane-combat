@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GESTURE_DISPLAY_NAMES } from '../../config/seals';
+import type { RemoteStatusEvent } from '../../types/remote';
 import type { CameraStatusEvent } from '../../types/vision';
 import { useGameServices } from '../context/GameContext';
 
@@ -12,8 +13,10 @@ const STATUS_LABELS: Record<CameraStatusEvent['status'], string> = {
   stopped: 'Desligada',
 };
 
-export const WebcamPanel: React.FC = () => {
-  const { visionService, eventBus, overlayCanvas } = useGameServices();
+export const WebcamPanel: React.FC<{ onOpenRemotePairing?: () => void }> = ({
+  onOpenRemotePairing,
+}) => {
+  const { visionService, eventBus, overlayCanvas, remoteBridge } = useGameServices();
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const gestureRef = useRef<HTMLSpanElement>(null);
   const motionRef = useRef<HTMLDivElement>(null);
@@ -22,6 +25,13 @@ export const WebcamPanel: React.FC = () => {
     visionService.isRunning() ? 'active' : 'idle',
   );
   const [claheEnabled, setClaheEnabled] = useState(() => visionService.isClaheEnabled());
+  const [remoteStatus, setRemoteStatus] = useState<RemoteStatusEvent>(() =>
+    remoteBridge.getStatus(),
+  );
+
+  useEffect(() => {
+    return remoteBridge.onStatus(setRemoteStatus);
+  }, [remoteBridge]);
 
   useEffect(() => {
     const host = canvasHostRef.current;
@@ -70,13 +80,23 @@ export const WebcamPanel: React.FC = () => {
     <aside className="webcam-panel">
       <div className="webcam-header">
         <span className="webcam-title">VISÃO ARCANA</span>
-        <span className={`webcam-badge status-${status}`}>{STATUS_LABELS[status]}</span>
+        <span className={`webcam-badge ${remoteStatus.peerConnected ? 'status-active' : `status-${status}`}`}>
+          {remoteStatus.peerConnected
+            ? remoteStatus.mode === 'webrtc_p2p'
+              ? 'Celular P2P'
+              : 'Celular WS'
+            : STATUS_LABELS[status]}
+        </span>
       </div>
       <div className="webcam-viewport">
         <div ref={canvasHostRef} className="webcam-canvas-host" />
         {status !== 'active' && (
           <div className="webcam-placeholder">
-            <span>Câmera {STATUS_LABELS[status]}</span>
+            <span>
+              {remoteStatus.peerConnected
+                ? `Celular conectado (${remoteStatus.latencyMs ?? '--'} ms)`
+                : `Câmera ${STATUS_LABELS[status]}`}
+            </span>
           </div>
         )}
       </div>
@@ -100,6 +120,15 @@ export const WebcamPanel: React.FC = () => {
           {status === 'active' ? 'Desligar' : 'Ligar'}
         </button>
       </div>
+      {onOpenRemotePairing && (
+        <button
+          type="button"
+          className={`arcane-btn webcam-remote-btn ${remoteStatus.peerConnected ? 'active' : ''}`}
+          onClick={onOpenRemotePairing}
+        >
+          {remoteStatus.peerConnected ? `Celular (${remoteStatus.roomCode})` : 'Usar Celular (QR)'}
+        </button>
+      )}
     </aside>
   );
 };

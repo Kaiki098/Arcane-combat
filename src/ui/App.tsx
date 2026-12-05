@@ -8,6 +8,7 @@ import { EvolutionModal } from './components/EvolutionModal';
 import { GrimoirePanel } from './components/GrimoirePanel';
 import { PauseModal } from './components/PauseModal';
 import { ProgressionScreen } from './components/ProgressionScreen';
+import { RemotePairingModal } from './components/RemotePairingModal';
 import { RunSummaryModal } from './components/RunSummaryModal';
 import { SanctuaryNav } from './components/SanctuaryNav';
 import { StartScreen } from './components/StartScreen';
@@ -16,10 +17,11 @@ import { GameProvider, useGameServices } from './context/GameContext';
 import type { GameServices, SanctuaryTab } from './context/GameContext';
 
 const AppShell: React.FC = () => {
-  const { eventBus, sessionController, visionService } = useGameServices();
+  const { eventBus, sessionController, visionService, remoteBridge } = useGameServices();
   const [mode, setMode] = useState<'sanctuary' | 'expedition'>('sanctuary');
   const [tab, setTab] = useState<SanctuaryTab>('home');
   const [isPaused, setIsPaused] = useState(false);
+  const [showRemotePairing, setShowRemotePairing] = useState(false);
   const [runSummary, setRunSummary] = useState<RunSummarySnapshot | null>(null);
   const [showSummaryGrimoire, setShowSummaryGrimoire] = useState(false);
 
@@ -41,7 +43,7 @@ const AppShell: React.FC = () => {
 
   const startExpedition = useCallback(() => {
     audioController.ensurePlaying();
-    if (!visionService.isRunning()) {
+    if (!visionService.isRunning() && !remoteBridge.getStatus().peerConnected) {
       void visionService.start().catch(() => {});
     }
     setRunSummary(null);
@@ -49,7 +51,7 @@ const AppShell: React.FC = () => {
     setIsPaused(false);
     setMode('expedition');
     sessionController.startRun();
-  }, [sessionController, visionService]);
+  }, [sessionController, visionService, remoteBridge]);
 
   const togglePause = useCallback(() => {
     if (mode !== 'expedition' || runSummary) return;
@@ -73,6 +75,11 @@ const AppShell: React.FC = () => {
       }
 
       if (e.key !== 'Escape') return;
+      if (showRemotePairing) {
+        e.preventDefault();
+        setShowRemotePairing(false);
+        return;
+      }
       if (showSummaryGrimoire) {
         e.preventDefault();
         setShowSummaryGrimoire(false);
@@ -88,7 +95,7 @@ const AppShell: React.FC = () => {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, runSummary, isPaused, showSummaryGrimoire, togglePause, eventBus]);
+  }, [mode, runSummary, isPaused, showRemotePairing, showSummaryGrimoire, togglePause, eventBus]);
 
   const handleAbandon = () => {
     setIsPaused(false);
@@ -148,11 +155,14 @@ const AppShell: React.FC = () => {
               setMode('sanctuary');
               setTab('calibration');
             }}
+            onOpenRemotePairing={() => {
+              setShowRemotePairing(true);
+            }}
             onAbandon={handleAbandon}
           />
           <RunSummaryModal
             summary={runSummary}
-            shortcutsEnabled={!showSummaryGrimoire}
+            shortcutsEnabled={!showSummaryGrimoire && !showRemotePairing}
             onRestart={startExpedition}
             onOpenGrimoire={() => setShowSummaryGrimoire(true)}
             onBackToSanctuary={handleBackToSanctuary}
@@ -181,7 +191,8 @@ const AppShell: React.FC = () => {
         </div>
       )}
 
-      <WebcamPanel />
+      <WebcamPanel onOpenRemotePairing={() => setShowRemotePairing(true)} />
+      <RemotePairingModal isOpen={showRemotePairing} onClose={() => setShowRemotePairing(false)} />
     </div>
   );
 };

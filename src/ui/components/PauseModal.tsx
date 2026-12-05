@@ -6,6 +6,7 @@ interface PauseModalProps {
   onResume: () => void;
   onRestart: () => void;
   onOpenCalibration: () => void;
+  onOpenRemotePairing: () => void;
   onAbandon: () => void;
 }
 
@@ -14,6 +15,7 @@ export const PauseModal: React.FC<PauseModalProps> = ({
   onResume,
   onRestart,
   onOpenCalibration,
+  onOpenRemotePairing,
   onAbandon,
 }) => {
   const { visionService } = useGameServices();
@@ -59,6 +61,9 @@ export const PauseModal: React.FC<PauseModalProps> = ({
           </button>
           <button type="button" className="arcane-btn" onClick={onOpenCalibration}>
             Recalibrar Gestos
+          </button>
+          <button type="button" className="arcane-btn" onClick={onOpenRemotePairing}>
+            Usar Celular (QR Code)
           </button>
         </div>
 

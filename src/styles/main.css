@@ -1462,3 +1462,237 @@ button {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
+
+/* ============================================================================
+   Pareamento QR Code & Modo Controle Remoto Mobile (?controller=CODE)
+   ============================================================================ */
+
+.webcam-remote-btn {
+  width: 100%;
+  padding: 6px 8px;
+  font-size: 0.78rem;
+}
+
+.remote-pairing-card {
+  width: min(620px, 95vw);
+}
+
+.remote-pairing-body {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+  align-items: center;
+}
+
+.remote-qr-box {
+  width: 224px;
+  height: 224px;
+  background: var(--text-parchment);
+  border: 2px solid var(--border-gold);
+  display: grid;
+  place-items: center;
+  padding: 2px;
+}
+
+.remote-qr-img {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.remote-qr-loading {
+  color: var(--bg-obsidian);
+  font-family: var(--font-display);
+}
+
+.remote-pairing-info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.remote-status-pill {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 10px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+}
+
+.remote-error-text {
+  color: #fecdd3;
+  font-size: 1rem;
+}
+
+.remote-url-box {
+  display: flex;
+  gap: 6px;
+}
+
+.remote-url-box input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  background: var(--bg-obsidian);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-parchment);
+  font-family: var(--font-body);
+  font-size: 1rem;
+}
+
+body.in-mobile-controller,
+body.in-mobile-controller #root {
+  overflow-y: auto;
+}
+
+.mobile-controller-root {
+  min-height: 100vh;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--bg-obsidian);
+}
+
+.mobile-ctrl-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--border-accent);
+}
+
+.mobile-ctrl-sub {
+  display: block;
+  color: var(--text-muted);
+  font-size: 1rem;
+}
+
+.mobile-cam-section {
+  background: var(--bg-surface);
+  border: 2px solid var(--border-accent);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mobile-cam-viewport {
+  position: relative;
+  width: 100%;
+  height: 210px;
+  background: #09090d;
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.mobile-cam-host,
+.mobile-cam-canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mobile-cam-placeholder {
+  position: absolute;
+  inset: 0;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.mobile-cam-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.mobile-cam-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.mobile-cam-actions .arcane-btn {
+  padding: 5px 10px;
+  font-size: 0.78rem;
+}
+
+.mobile-tabs-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mobile-dpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.mobile-dpad-grid .arcane-btn,
+.mobile-dpad-grid .sanctuary-cta {
+  padding: 16px 8px;
+  font-size: 0.9rem;
+}
+
+.mobile-disarm-wide {
+  grid-column: span 3;
+  border-color: var(--ice-color);
+  color: var(--ice-color);
+}
+
+.mobile-seals-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.mobile-seal-btn {
+  flex-direction: column;
+  padding: 16px 8px;
+}
+
+.mobile-seal-btn span {
+  font-size: 1.5rem;
+}
+
+.mobile-cast-btn {
+  grid-column: span 2;
+  padding: 18px 10px;
+}
+
+.mobile-room-switch {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.mobile-room-switch input {
+  flex: 1;
+  padding: 8px 10px;
+  background: var(--bg-panel);
+  border: 2px solid var(--border-subtle);
+  color: var(--text-parchment);
+  font-family: var(--font-display);
+  text-transform: uppercase;
+}
+
+@media (max-width: 640px) {
+  .remote-pairing-body {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+}

@@ -49,18 +49,22 @@ Pré-requisito: **Node.js 20+**, **pnpm** e uma webcam conectada (em `localhost`
 # 1. Instalar dependências (o script postinstall copia os arquivos WASM do MediaPipe para public/wasm/mediapipe)
 pnpm install
 
-# 2. Iniciar servidor de desenvolvimento
+# 2. (Opcional para usar Celular como Câmera/Controle) Em outro terminal, inicie a sinalização WebSocket
+pnpm dev:signal
+
+# 3. Iniciar servidor de desenvolvimento (com HTTPS automático para liberar câmera no celular em rede local)
 pnpm dev
 ```
 
-Acesse `http://localhost:5173` no navegador, clique em **ENTRAR NA MASMORRA** e autorize o acesso à webcam. Você pode encerrar ou reativar a câmera a qualquer momento pelo botão no painel **Visão Arcana**.
+Acesse `https://localhost:5173` (ou o IP da rede exibido no Vite para parear o celular via **Usar Celular (QR)**), clique em **ENTRAR NA TORRE** e autorize o acesso à webcam. Para produção em escala global do servidor de sinalização, use `server/cloudflare-worker.ts` com `server/wrangler.toml` e configure `VITE_SIGNALING_URL`.
 
 ---
 
 ## Scripts Disponíveis
 
 ```bash
-pnpm dev        # Servidor de desenvolvimento (Vite)
+pnpm dev        # Servidor de desenvolvimento (Vite + HTTPS local)
+pnpm dev:signal # Servidor local de sinalização WebRTC / WebSocket Relay (:8787)
 pnpm typecheck  # Verificação estrita de tipos (tsc --noEmit)
 pnpm test       # Executa a suíte de testes automatizados (Vitest)
 pnpm test:watch # Executa os testes em modo watch

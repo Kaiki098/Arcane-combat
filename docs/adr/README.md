@@ -23,6 +23,7 @@ Este diretório armazena todas as decisões arquiteturais relevantes do projeto 
 | [0015](./0015-tela-finalizacao-masmorra-e-telemetria-run.md) | Tela de finalização da masmorra (HTML/CSS) e telemetria de run | Aceito |
 | [0016](./0016-migracao-react-r3f.md) | Migração para React 19 + React Three Fiber (2.5D) e RunSessionController | Aceito |
 | [0017](./0017-ambientes-handcrafted-blender.md) | Ambientes handcrafted 13×13 (Vampire Crawlers) e cenários por andar no Blender | Aceito |
+| [0018](./0018-controle-remoto-celular-webrtc-escalavel.md) | Controle remoto por celular via QR Code (WebRTC P2P + Fallback WS) | Aceito |
 
 ---
 

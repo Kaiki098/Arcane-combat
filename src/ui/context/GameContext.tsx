@@ -1,4 +1,5 @@
 import React, { createContext, useContext } from 'react';
+import type { RemoteHostBridge } from '../../network/RemoteHostBridge';
 import type { EventBus } from '../../systems/EventBus';
 import type { GameState } from '../../systems/GameState';
 import type { GrimoireStore } from '../../systems/GrimoireStore';
@@ -17,6 +18,7 @@ export interface GameServices {
   progression: ProgressionSystem;
   visionService: VisionService;
   sessionController: RunSessionController;
+  remoteBridge: RemoteHostBridge;
   overlayCanvas: HTMLCanvasElement;
 }
 

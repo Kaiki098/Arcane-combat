@@ -5,6 +5,15 @@ export class CameraManager implements ICameraManager {
   private stream: MediaStream | null = null;
   private videoElement: HTMLVideoElement | null = null;
   private status: CameraStatus = 'idle';
+  private facingMode: 'user' | 'environment' = 'user';
+
+  public getFacingMode(): 'user' | 'environment' {
+    return this.facingMode;
+  }
+
+  public setFacingMode(mode: 'user' | 'environment'): void {
+    this.facingMode = mode;
+  }
 
   public getStatus(): CameraStatus {
     return this.status;
@@ -33,7 +42,7 @@ export class CameraManager implements ICameraManager {
         video: {
           width: { ideal: 640 },
           height: { ideal: 480 },
-          facingMode: 'user',
+          facingMode: this.facingMode,
         },
         audio: false,
       });
