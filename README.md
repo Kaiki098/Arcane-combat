@@ -91,4 +91,5 @@ O repositório conta com pipeline de CI/CD em `.github/workflows/deploy.yml` que
 Para ativar no repositório do GitHub:
 1. Acesse **Settings → Pages**.
 2. Em **Build and deployment → Source**, selecione **GitHub Actions**.
+3. Para habilitar o controle remoto via celular no GitHub Pages, publique o Worker em `server/` (`pnpm dlx wrangler deploy`) e adicione a variável de repositório **Settings → Secrets and variables → Actions → Variables → `VITE_SIGNALING_URL`** com a URL WebSocket publicada (ex.: `wss://arcane-combat-signaling.<subdominio>.workers.dev/ws`).
 
